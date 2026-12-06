@@ -60,7 +60,7 @@ def load_package(path):
     return m, get, docs
 
 
-def run_package(path):
+def run_package(path, llm=None):
     m, get, docs = load_package(path)
     as_of = parse_date(m["as_of"])
     criteria = json.loads(get(m["criteria"]).text)
@@ -83,7 +83,7 @@ def run_package(path):
             notes.append(finding(f"memo:{v}:no_submittal", f"{v}: no submittal on file, so spec compliance is unchecked", "unchecked", 0.9, [],
                                  "ask the vendor for a datasheet"))
         eligibility[v] = (ok, why)
-    lv = level_bids(get(m["rfq"]), {v: get(f["bid"]) for v, f in m["bidders"].items()}, eligibility, as_of)
+    lv = level_bids(get(m["rfq"]), {v: get(f["bid"]) for v, f in m["bidders"].items()}, eligibility, as_of, llm)
     steps["bid_leveling"] = lv
     hist = read_history(get(m["history"]).text)
     leads = {}
@@ -112,7 +112,7 @@ def run_package(path):
     mem = report("award_memo", f"{m['name']}: " + (f"recommend {rec}" if rec else "no recommendation") + f"; {len(handoffs)} items for a person",
                  memo, recommended=rec, ineligible=out_ineligible, handoff_ids=handoffs, steps=steps, as_of=str(as_of))
     mem["grounding"] = verify_grounding(mem, docs)
-    mem["models_used"] = []
+    mem["models_used"] = [{"name": llm.name, "role": "reads bids in unknown layouts; output checked against the text"}] if llm else []
     return mem
 
 

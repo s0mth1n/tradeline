@@ -79,13 +79,28 @@ def tokens(text):
     return {stem(w) for w in words if w not in STOP}
 
 
+CUR = {"rs": "INR", "rs.": "INR", "inr": "INR", "\u20b9": "INR", "$": "USD", "usd": "USD", "eur": "EUR"}
+MULT = {"k": 1e3, "m": 1e6, "mn": 1e6, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "cr": 1e7, "crore": 1e7, "crores": 1e7}
+AMOUNT = re.compile(r"(Rs\.?|INR|\u20b9|USD|\$|EUR)\s?([\d,]+(?:\.\d+)?)(?:\s?(k|mn|m|lakhs?|lac|crores?|cr)\b)?", re.I)
+AMOUNT_AFTER = re.compile(r"([\d,]+(?:\.\d+)?)\s?(k|mn|m|lakhs?|lac|crores?|cr)?\s?(INR|USD|EUR)\b", re.I)
+
+
 def money(s):
-    """First amount in a string like 'Rs 1,234,567.50' or '$1,200'. Returns (currency, value) or None."""
-    m = re.search(r"(Rs\.?|INR|USD|\$|EUR)\s?([\d,]+(?:\.\d+)?)", s)
-    if not m:
+    """First amount in a string like 'Rs 1,234,567.50', 'Rs. 1.3M', 'INR 2 lakh', '$1,200' or '450,000 INR'.
+    Returns (currency, value) or None."""
+    m = AMOUNT.search(s)
+    if m:
+        cur, num, mult = CUR[m[1].lower()], m[2], m[3]
+    else:
+        m = AMOUNT_AFTER.search(s)
+        if not m:
+            return None
+        cur, num, mult = CUR[m[3].lower()], m[1], m[2]
+    try:
+        v = float(num.replace(",", ""))
+    except ValueError:
         return None
-    cur = {"rs": "INR", "rs.": "INR", "inr": "INR", "$": "USD", "usd": "USD", "eur": "EUR"}[m[1].lower()]
-    return cur, float(m[2].replace(",", ""))
+    return cur, v * (MULT[mult.lower()] if mult else 1)
 
 
 def parse_date(s):

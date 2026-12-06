@@ -1,6 +1,7 @@
 """Bid leveling: put every bid on the same scope, price what a bid leaves out, and rank on the leveled total."""
 import re
 
+from .extract import llm_extract_bid
 from .common import finding, median, money, parse_date, report, src_line, tokens
 
 SCOPE = re.compile(r"^\s*(S\d+)[.)]\s+(.+?)\s*$")
@@ -49,6 +50,26 @@ def parse_bid(doc):
     return bid
 
 
+def parse_any(doc, scope, llm=None):
+    """Rules first. If the rules find too little (a bid in a layout they do not know) and a local model is given,
+    the model reads it, and its output is checked against the text."""
+    bid = parse_bid(doc)
+    bid.setdefault("via", "rules")
+    bid.setdefault("rejected", [])
+    if llm is not None and (len(bid["items"]) < max(2, len(scope) // 2) or bid["lead_weeks"] is None):
+        try:
+            mb = llm_extract_bid(doc, llm)
+        except ValueError as e:
+            bid["rejected"].append(f"model failed: {e}")
+            return bid
+        if len(mb["items"]) > len(bid["items"]):
+            return mb
+        bid["rejected"] += mb["rejected"]
+        if bid["lead_weeks"] is None and mb["lead_weeks"] is not None:
+            bid["lead_weeks"], bid["lead_line"] = mb["lead_weeks"], mb["lead_line"]
+    return bid
+
+
 def match_scope(scope, bid):
     """scope id -> (item or None, ambiguous flag). One bid line may serve only one scope item."""
     result, used = {}, set()
@@ -77,13 +98,13 @@ def excluded(s, bid):
     return None
 
 
-def level_bids(rfq_doc, bid_docs, eligibility=None, as_of=None):
+def level_bids(rfq_doc, bid_docs, eligibility=None, as_of=None, llm=None):
     """bid_docs: vendor -> Doc. eligibility: vendor -> (bool, reason) from earlier specialists."""
     if not bid_docs:
         raise ValueError("at least one bid is required")
     eligibility = eligibility or {}
     scope = parse_rfq(rfq_doc)
-    parsed = {v: parse_bid(d) for v, d in bid_docs.items()}
+    parsed = {v: parse_any(d, scope, llm) for v, d in bid_docs.items()}
     matches = {v: match_scope(scope, b) for v, b in parsed.items()}
     refs = {}
     for s in scope:
@@ -123,6 +144,13 @@ def level_bids(rfq_doc, bid_docs, eligibility=None, as_of=None):
                 findings.append(finding(f"level:{v}:{s['id']}:included", f"{v}: {s['id']} is stated as included at zero price",
                                         "included", 0.8, [src_line(doc, item["line"])],
                                         "a zero price needs a person to confirm the scope really is included"))
+        if b["via"] != "rules":
+            findings.append(finding(f"level:{v}:model_read", f"{v}: the bid layout was not recognized by the rules; read by {b['via']}. "
+                                    f"{len(b['items'])} priced lines found, each checked against the text", "model_read", 0.75,
+                                    [src_line(doc, i["line"]) for i in b["items"][:3]], None))
+        if b["rejected"]:
+            findings.append(finding(f"level:{v}:model_rejected", f"{v}: {len(b['rejected'])} model outputs were not in the document and were dropped",
+                                    "rejected_model_output", 0.9, [], "something may have been missed: a person skims the bid"))
         unresolved = [c for c in b["conditions"] if any(w in c["text"].lower() for w in CONDITION_WORDS)]
         for i, c in enumerate(unresolved, 1):
             findings.append(finding(f"level:{v}:condition:{i}", f"{v}: open condition: {c['text']}", "condition", 0.6,
@@ -142,7 +170,7 @@ def level_bids(rfq_doc, bid_docs, eligibility=None, as_of=None):
         rows.append({"vendor": v, "quoted_total": quoted, "imputed_total": round(imputed, 2), "leveled_total": round(quoted + imputed, 2),
                      "imputed_scope": notes, "lead_weeks": b["lead_weeks"], "currency": next(iter(cur)) if cur else None,
                      "eligible": ok, "ineligible_reason": None if ok else reason, "ambiguous": ambiguous,
-                     "open_conditions": len(unresolved), "unpriceable_gap": blind, "validity_expired": expired})
+                     "open_conditions": len(unresolved), "read_by": b["via"], "unpriceable_gap": blind, "validity_expired": expired})
     ranked = sorted((r for r in rows if r["eligible"] and not r["unpriceable_gap"]), key=lambda r: r["leveled_total"])
     for i, r in enumerate(ranked, 1):
         r["rank"] = i
@@ -161,6 +189,9 @@ def level_bids(rfq_doc, bid_docs, eligibility=None, as_of=None):
         if len(ranked) > 1 and (ranked[1]["leveled_total"] - total) / total < 0.03:
             conf -= 0.2
             why.append("margin to the runner-up is under 3%")
+        if rec["read_by"] != "rules":
+            conf -= 0.1
+            why.append("the bid was read by a model")
         conf -= 0.1 * rec["ambiguous"] + 0.15 * (rec["open_conditions"] > 0)
         if rec["ambiguous"]:
             why.append("ambiguous scope matches")
