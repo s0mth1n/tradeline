@@ -9,6 +9,7 @@ from .compliance import check_compliance
 from .leadtime import predict_lead_time, read_history
 from .leveling import level_bids
 from .pipeline import run_package, verify_grounding
+from .llm import maybe_llm
 from .prequal import prequalify
 from .risk import assess_risk
 
@@ -33,7 +34,7 @@ def text_doc(p, name):
 def t_level(p):
     bids = docs_from(need(p, "bids", dict))
     elig = {k: (bool(v.get("eligible", True)), v.get("reason")) for k, v in (p.get("eligibility") or {}).items()}
-    return level_bids(text_doc(p, "rfq"), bids, elig, parse_date(p["as_of"]) if p.get("as_of") else None)
+    return level_bids(text_doc(p, "rfq"), bids, elig, parse_date(p["as_of"]) if p.get("as_of") else None, maybe_llm())
 
 
 def t_comply(p):
@@ -61,7 +62,7 @@ def t_package(p):
     path = need(p, "path", str)
     if not os.path.isdir(path):
         raise ValueError("path must be a folder that holds package.json")
-    return run_package(path)
+    return run_package(path, maybe_llm())
 
 
 def t_verify(p):

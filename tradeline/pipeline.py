@@ -124,7 +124,9 @@ def render_text(mem):
     L.append("")
     for b in lv["bids"]:
         tag = "OUT" if not b["eligible"] else f"#{b.get('rank', '-')}"
-        L.append(f"{tag:4} {b['vendor']:22} quoted {b['quoted_total']:>12,.0f}  leveled {b['leveled_total']:>12,.0f}  lead {b['lead_weeks']:g} wk")
+        n = lambda x: f"{x:>12,.0f}" if x is not None else f"{'not read':>12}"
+        lw = f"{b['lead_weeks']:g} wk" if b["lead_weeks"] is not None else "not stated"
+        L.append(f"{tag:4} {b['vendor']:22} quoted {n(b['quoted_total'])}  leveled {n(b['leveled_total'])}  lead {lw}")
     L.append("")
     for f in mem["findings"]:
         L.append(f"[{f['status']}] {f['claim']}")
@@ -134,6 +136,6 @@ def render_text(mem):
         L.append(f"  {r['level']:6} {r['p_late']:.0%}  {r['item']} ({r['vendor']}), {r['downstream_activities']} activities wait")
     L.append("")
     g = mem["grounding"]
-    L.append(f"Grounding: {g['sources_checked']} sources checked, {len(g['failures'])} failures. Models used: none.")
+    L.append(f"Grounding: {g['sources_checked']} sources checked, {len(g['failures'])} failures. Models used: {', '.join(m['name'] for m in mem['models_used']) or 'none'}.")
     L.append(f"For a person ({len(mem['handoff_ids'])}): " + ", ".join(mem["handoff_ids"]))
     return "\n".join(L)

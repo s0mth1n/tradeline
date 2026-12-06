@@ -70,6 +70,11 @@ def match_key(attr, rows):
         if cover >= 0.75:
             scored.append((cover, inter / len(a | k), key, val, lt))
     if not scored:
+        ini = "".join(w[0] for w in re.findall(r"[A-Za-z]+", attr)).lower()
+        if len(ini) >= 3:  # a datasheet that uses the initials of the spec's words, such as COP
+            hit = [(0.8, 0.8, key, val, lt) for key, val, lt in rows if re.sub(r"[^A-Za-z]", "", key).lower() == ini]
+            if len(hit) == 1:
+                return hit[0], None
         return None, None
     scored.sort(key=lambda s: (-s[0], -s[1]))
     if len(scored) > 1 and scored[0][:2] == scored[1][:2]:

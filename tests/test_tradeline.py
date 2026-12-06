@@ -103,6 +103,20 @@ class Compliance(unittest.TestCase):
             check_compliance(Doc("s", "nothing here"), Doc("d", "x: 1"))
 
 
+class Linking(unittest.TestCase):
+    def test_initials_match_the_long_name(self):
+        spec = Doc("s", "1.1 Coefficient of performance shall be not less than 5.6.")
+        r = check_compliance(spec, Doc("d", "COP: 5.7"))
+        self.assertEqual(r["counts"]["complies"], 1)
+        r = check_compliance(spec, Doc("d", "COP: 5.0"))
+        self.assertEqual(r["counts"]["deviates"], 1)
+
+    def test_unrelated_short_key_is_not_matched(self):
+        spec = Doc("s", "1.1 Coefficient of performance shall be not less than 5.6.")
+        r = check_compliance(spec, Doc("d", "XYZ: 9"))
+        self.assertEqual(r["counts"]["missing"], 1)
+
+
 class Leveling(unittest.TestCase):
     def setUp(self):
         self.rfq = Doc("rfq", open(os.path.join(SG, "rfq.txt")).read())
@@ -274,6 +288,69 @@ class Suite(unittest.TestCase):
         out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual(out.stdout.strip(), "Apex Power Systems 0")
+
+
+class StubModel:
+    """Stands in for the local model so the tests need no download. It returns what we tell it to."""
+    name = "stub"
+
+    def __init__(self, out):
+        self.out = out
+
+    def json(self, system, user, schema, max_tokens=500):
+        return self.out
+
+
+class ModelReading(unittest.TestCase):
+    RFQ = Doc("rfq", "Scope items:\nS1. Widget assembly\nS2. Gadget fitting\nS3. Delivery to site")
+    BID = Doc("b", "Offer from X\nWidget assembly | Rs 1.5M\nGadget fitting - INR 200,000\nDelivery to site: 50,000 INR\nDelivery in 6 weeks.")
+    GOOD = {"line_items": [{"description": "Widget assembly", "price": "Rs 1.5M"}, {"description": "Gadget fitting", "price": "INR 200,000"},
+                           {"description": "Delivery to site", "price": "50,000 INR"}], "exclusions": [], "conditions": [], "lead_time": "6 weeks"}
+
+    def run_with(self, out, llm=True):
+        return level_bids(self.RFQ, {"x": self.BID}, llm=StubModel(out) if llm else None)
+
+    def test_rules_alone_cannot_read_it(self):
+        r = self.run_with(None, llm=False)
+        self.assertIsNone(r["recommended"])
+
+    def test_model_reads_it_and_numbers_come_from_the_text(self):
+        r = self.run_with(self.GOOD)
+        b = r["bids"][0]
+        self.assertEqual(b["quoted_total"], 1750000.0)
+        self.assertEqual(b["lead_weeks"], 6.0)
+        self.assertEqual(b["read_by"], "model:stub")
+        self.assertTrue(any(f["status"] == "model_read" for f in r["findings"]))
+
+    def test_invented_item_is_dropped(self):
+        bad = dict(self.GOOD, line_items=self.GOOD["line_items"] + [{"description": "Gold plated handles", "price": "Rs 9,999,999"}])
+        r = self.run_with(bad)
+        self.assertEqual(r["bids"][0]["quoted_total"], 1750000.0)
+        self.assertTrue(any(f["status"] == "rejected_model_output" and f["handoff"]["needed"] for f in r["findings"]))
+
+    def test_changed_price_is_dropped(self):
+        bad = dict(self.GOOD, line_items=[{"description": "Widget assembly", "price": "Rs 1.2M"}] + self.GOOD["line_items"][1:])
+        r = self.run_with(bad)
+        self.assertEqual(r["bids"][0]["quoted_total"], 250000.0)
+
+    def test_invented_lead_time_is_dropped(self):
+        r = self.run_with(dict(self.GOOD, lead_time="2 weeks"))
+        self.assertIsNone(r["bids"][0]["lead_weeks"])
+
+    def test_model_garbage_does_not_crash(self):
+        class Boom(StubModel):
+            def json(self, *a, **k):
+                raise ValueError("model returned invalid JSON")
+        r = level_bids(self.RFQ, {"x": self.BID}, llm=Boom(None))
+        self.assertIsNone(r["recommended"])
+
+    def test_strict_bids_never_call_the_model(self):
+        class Never(StubModel):
+            def json(self, *a, **k):
+                raise AssertionError("model was called")
+        pkg = os.path.join(SG, "bid_apex.txt")
+        rfq = Doc("rfq", open(os.path.join(SG, "rfq.txt")).read())
+        level_bids(rfq, {"apex": Doc("a", open(pkg).read())}, llm=Never(None))
 
 
 class MCP(unittest.TestCase):
