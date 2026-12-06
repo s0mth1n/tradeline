@@ -1,0 +1,17 @@
+Vendor: Glacier HVAC
+
+--- page 1: License register ---
+License status: active
+License expires: 2027-11-30
+
+--- page 2: Safety ---
+EMR 2025: 0.78
+TRIR 2025: 1.4
+
+--- page 3: Financial ---
+Years in business: 21
+Current ratio: 1.9
+Bonding capacity: Rs 150,000,000
+
+--- page 4: Legal ---
+Litigation 5 years: 0

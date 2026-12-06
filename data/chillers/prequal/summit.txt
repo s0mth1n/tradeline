@@ -1,0 +1,17 @@
+Vendor: Summit Cooling
+
+--- page 1: License register ---
+License status: active
+License expires: 2027-03-15
+
+--- page 2: Safety ---
+EMR 2025: 0.97
+TRIR 2025: 2.2
+
+--- page 3: Financial ---
+Years in business: 9
+Current ratio: 1.3
+Bonding capacity: Rs 40,000,000
+
+--- page 4: Legal ---
+Litigation 5 years: 1

@@ -1,0 +1,12 @@
+RFQ SG-01: 480 V switchgear package, Project Alpha (synthetic)
+Issued: 2026-10-26
+
+--- page 1 ---
+Scope items:
+S1. Main switchboard 4000 A 65 kA NEMA 3R
+S2. Feeder breakers 800 A, quantity 6
+S3. Ground fault protection
+S4. Factory acceptance test
+S5. Delivery to site
+S6. Installation supervision and commissioning
+S7. Spare parts kit

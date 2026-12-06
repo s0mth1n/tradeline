@@ -1,0 +1,18 @@
+Bidder: Glacier HVAC
+Date: 2026-11-22
+Package: CH-07
+
+--- page 1 ---
+Line items:
+1. Water-cooled centrifugal chiller 1200 kW cooling, quantity 2 ... Rs 14,800,000
+2. Chilled water pumps, quantity 4 ... Rs 1,900,000
+3. Cooling tower fan assemblies ... Rs 1,250,000
+4. Witness performance test at factory ... Rs 160,000
+5. Delivery to site ... Rs 420,000
+6. Start-up and commissioning ... Rs 380,000
+
+--- page 2 ---
+Conditions:
+- Prices valid 45 days
+Lead time: 27 weeks
+Payment: 30 percent advance, 70 percent on delivery

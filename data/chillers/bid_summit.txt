@@ -1,0 +1,20 @@
+Bidder: Summit Cooling
+Date: 2026-11-23
+Package: CH-07
+
+--- page 1 ---
+Line items:
+1. Water-cooled centrifugal chiller 1200 kW cooling, quantity 2 ... Rs 13,900,000
+2. Chilled water pumps, quantity 4 ... Rs 1,750,000
+3. Cooling tower fan assemblies ... Rs 1,180,000
+4. Delivery to site ... Rs 400,000
+
+--- page 2 ---
+Exclusions:
+- Start-up and commissioning
+- Witness performance test at factory
+Conditions:
+- Prices valid 30 days
+- Subject to currency adjustment if the euro moves more than 3 percent
+Lead time: 22 weeks
+Payment: 40 percent advance, 60 percent on delivery

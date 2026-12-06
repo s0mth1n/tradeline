@@ -1,0 +1,11 @@
+Datasheet: Apex Power Systems, switchboard AP-4000 (synthetic)
+
+--- page 1 ---
+Rated continuous current: 4000 A
+Short-circuit rating: 65 kA
+Rated voltage: 480 V
+
+--- page 2 ---
+Bus material: Copper
+Operating temperature: 40 C
+Mass: 4300 kg

@@ -1,0 +1,19 @@
+Bidder: Delta Gear Works
+Date: 2026-11-21
+Package: SG-01
+
+--- page 1 ---
+Line items:
+1. Main switchboard 4000 A 65 kA NEMA 3R copper bus ............ Rs 3,350,000
+2. Feeder breakers 800 A, quantity 6 ............................ Rs 1,240,000
+3. Ground fault protection ...................................... Rs 170,000
+4. Factory acceptance test ...................................... Rs 85,000
+5. Delivery to site ............................................. Rs 140,000
+6. Installation supervision and commissioning ................... Rs 200,000
+7. Spare parts kit .............................................. Rs 100,000
+
+--- page 2 ---
+Conditions:
+- Prices valid 45 days
+Lead time: 26 weeks
+Payment: 25 percent advance, 75 percent on delivery

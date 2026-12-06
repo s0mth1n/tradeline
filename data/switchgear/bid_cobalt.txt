@@ -1,0 +1,20 @@
+Bidder: Cobalt Electric
+Date: 2026-11-20
+Package: SG-01
+
+--- page 1 ---
+Line items:
+1. Main switchboard 4000 A 65 kA NEMA 3R aluminium bus ......... Rs 2,780,000
+2. Feeder breakers 800 A, quantity 6 ............................ Rs 1,100,000
+3. Factory acceptance test ...................................... Rs 70,000
+4. Spare parts kit .............................................. Rs 90,000
+
+--- page 2 ---
+Exclusions:
+- Delivery to site, price is ex-works
+- Ground fault protection
+- Installation supervision and commissioning
+Conditions:
+- Prices valid 14 days
+Lead time: 14 weeks
+Payment: 50 percent advance, 50 percent on delivery

@@ -1,0 +1,19 @@
+{
+ "name": "SG-01 480 V switchgear, Project Alpha (synthetic)",
+ "as_of": "2026-12-01",
+ "category": "switchgear",
+ "item": "480 V switchgear SG-01",
+ "rfq": "rfq.txt",
+ "spec": "spec.txt",
+ "criteria": "criteria.json",
+ "bidders": {
+  "Apex Power Systems": {"bid": "bid_apex.txt", "submittal": "submittal_apex.txt", "prequal": "prequal/apex.txt"},
+  "Borealis Switchgear": {"bid": "bid_borealis.txt", "submittal": "submittal_borealis.txt", "prequal": "prequal/borealis.txt"},
+  "Cobalt Electric": {"bid": "bid_cobalt.txt", "submittal": "submittal_cobalt.txt", "prequal": "prequal/cobalt.txt"},
+  "Delta Gear Works": {"bid": "bid_delta.txt", "prequal": "prequal/delta.txt"}
+ },
+ "schedule": "schedule.csv",
+ "pos": "pos.csv",
+ "history": "leadtime_history.csv",
+ "performance": "vendor_performance.csv"
+}

@@ -1,0 +1,17 @@
+Vendor: Delta Gear Works
+
+--- page 1: License register ---
+License status: expired
+License expires: 2026-08-31
+
+--- page 2: Safety ---
+EMR 2025: 1.41
+TRIR 2025: 3.9
+
+--- page 3: Financial ---
+Years in business: 12
+Current ratio: 0.8
+Bonding capacity: Rs 30,000,000
+
+--- page 4: Legal ---
+Litigation 5 years: 3

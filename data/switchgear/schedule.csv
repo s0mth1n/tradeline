@@ -1,0 +1,5 @@
+item,category,needed_on_site,downstream_activities
+480 V switchgear SG-01,switchgear,2027-05-25,6
+Transformer T1,transformer,2027-02-20,4
+Generator G1,generator,2027-05-25,5
+Chiller CH-1,chiller,2027-05-05,3

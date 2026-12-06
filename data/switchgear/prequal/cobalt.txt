@@ -1,0 +1,13 @@
+Vendor: Cobalt Electric
+
+--- page 1: License register ---
+License status: active
+License expires: 2027-02-15
+
+--- page 2: Safety ---
+EMR 2025: 0.95
+TRIR 2025: 1.5
+
+--- page 3: Financial ---
+Years in business: 6
+Current ratio: 1.1

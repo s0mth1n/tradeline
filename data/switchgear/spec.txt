@@ -1,0 +1,12 @@
+SPEC SECTION 26 24 13: Switchboards (synthetic)
+
+--- page 1 ---
+2.1.1 Rated continuous current shall be not less than 4000 A.
+2.1.2 Short-circuit current rating shall be at least 65 kA.
+2.1.3 Rated voltage shall be exactly 480 V.
+
+--- page 2 ---
+2.2.1 Enclosure shall be NEMA 3R.
+2.2.2 Bus material shall be copper.
+2.2.3 Operating temperature shall not exceed 40 C.
+2.2.4 Mass shall be at most 4500 kg.

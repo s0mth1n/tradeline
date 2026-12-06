@@ -1,0 +1,21 @@
+Bidder: Apex Power Systems
+Date: 2026-11-18
+Package: SG-01
+
+--- page 1 ---
+Line items:
+1. Main switchboard 4000 A 65 kA NEMA 3R copper bus ............ Rs 3,200,000
+2. Feeder breakers 800 A, quantity 6 ............................ Rs 1,260,000
+3. Ground fault protection relays ............................... Rs 180,000
+4. Factory acceptance test ...................................... Rs 90,000
+5. Delivery to site ............................................. Rs 150,000
+6. Spare parts kit .............................................. Rs 120,000
+
+--- page 2 ---
+Exclusions:
+- Installation supervision and commissioning by others
+Conditions:
+- Prices valid 30 days
+- Subject to steel price escalation above 5 percent at time of order
+Lead time: 24 weeks
+Payment: 30 percent advance, 70 percent on delivery

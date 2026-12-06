@@ -1,0 +1,11 @@
+Datasheet: Summit Cooling, SC-1200 (synthetic)
+
+--- page 1 ---
+Cooling capacity: 1200 kW
+Coefficient of performance: 5.6
+Supply voltage: 415 V
+
+--- page 2 ---
+Refrigerant: R-134a
+Sound level: 82 dBA
+Shipping mass: 8.5 t

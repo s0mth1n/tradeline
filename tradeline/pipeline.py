@@ -1,0 +1,139 @@
+"""The suite end to end: each specialist feeds the next, and the output is an award memo that a person signs off."""
+import json
+import os
+from datetime import date
+
+from .common import Doc, finding, parse_date, report
+from .compliance import check_compliance
+from .leadtime import predict_lead_time, read_history
+from .leveling import level_bids
+from .prequal import prequalify
+from .risk import assess_risk
+
+
+def verify_grounding(result, docs):
+    """Every source in every finding must point to a real line, and its excerpt must appear there word for word.
+    docs: name -> Doc. Returns counts and a list of failures."""
+    checked, bad = 0, []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get("sources"), list):
+                for s in o["sources"]:
+                    yield o.get("id"), s
+            for v in o.values():
+                yield from walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from walk(v)
+
+    for fid, s in walk(result):
+        checked += 1
+        d = docs.get(s.get("doc"))
+        ok = False
+        if d is not None:
+            for page, n, text in d.lines:
+                if n == s.get("line") and page == s.get("page") and s.get("excerpt") and s["excerpt"].strip() in text:
+                    ok = True
+                    break
+        if not ok:
+            bad.append({"finding": fid, "source": s})
+    return {"sources_checked": checked, "failures": bad, "grounded": not bad}
+
+
+def load_package(path):
+    mp = os.path.join(path, "package.json")
+    if not os.path.isfile(mp):
+        raise ValueError(f"no package.json in {path}")
+    m = json.load(open(mp))
+    docs = {}
+
+    def get(rel):
+        full = os.path.realpath(os.path.join(path, rel))
+        if not full.startswith(os.path.realpath(path) + os.sep):
+            raise ValueError(f"{rel} is outside the package folder")
+        if rel not in docs:
+            with open(full, encoding="utf-8") as f:
+                docs[rel] = Doc(rel, f.read())
+        return docs[rel]
+
+    return m, get, docs
+
+
+def run_package(path):
+    m, get, docs = load_package(path)
+    as_of = parse_date(m["as_of"])
+    criteria = json.loads(get(m["criteria"]).text)
+    if parse_date(criteria["as_of"]) != as_of:
+        raise ValueError("criteria as_of and package as_of differ")
+    steps, eligibility, notes = {}, {}, []
+    spec = get(m["spec"])
+    for v, f in m["bidders"].items():
+        pq = prequalify(v, get(f["prequal"]), criteria)
+        steps.setdefault("prequalification", {})[v] = pq
+        ok, why = pq["verdict"] != "fail", None
+        if not ok:
+            why = "failed pre-qualification: " + "; ".join(x["claim"] for x in pq["findings"] if x["status"] == "fail")[:300]
+        if f.get("submittal"):
+            cr = check_compliance(spec, get(f["submittal"]), v)
+            steps.setdefault("compliance", {})[v] = cr
+            if cr["verdict"] == "deviates" and ok:
+                ok, why = False, "deviates from the spec: " + "; ".join(x["claim"] for x in cr["findings"] if x["status"] == "deviates")[:300]
+        else:
+            notes.append(finding(f"memo:{v}:no_submittal", f"{v}: no submittal on file, so spec compliance is unchecked", "unchecked", 0.9, [],
+                                 "ask the vendor for a datasheet"))
+        eligibility[v] = (ok, why)
+    lv = level_bids(get(m["rfq"]), {v: get(f["bid"]) for v, f in m["bidders"].items()}, eligibility, as_of)
+    steps["bid_leveling"] = lv
+    hist = read_history(get(m["history"]).text)
+    leads = {}
+    for b in lv["bids"]:
+        leads[b["vendor"]] = predict_lead_time(hist, m["category"], b["vendor"], m["history"], b["lead_weeks"])
+    steps["lead_time"] = leads
+    rec = lv["recommended"]
+    sched = get(m["schedule"])
+    risk = assess_risk(sched.text, get(m["pos"]).text if m.get("pos") else None, hist, get(m["performance"]).text, as_of,
+                       {m["item"]: rec} if rec else {}, m["schedule"])
+    steps["delivery_risk"] = risk
+    memo = [finding("memo:approval", "A purchase order needs a person's approval. This memo recommends and does not order.", "needs_approval", 1.0, [],
+                    "a person approves or rejects the award")]
+    if rec:
+        parts = [f"Recommended: {rec} at {next(b for b in lv['bids'] if b['vendor'] == rec)['leveled_total']:,.0f} leveled."]
+        cr = steps.get("compliance", {}).get(rec)
+        if cr and cr["handoff"]["needed"]:
+            parts.append("Spec items still open: " + ", ".join(cr["handoff"]["finding_ids"]))
+        parts.append("Lead time check: " + leads[rec]["findings"][-1]["claim"])
+        memo.append(finding("memo:recommendation", " ".join(parts), "recommended", lv["recommendation_confidence"], [],
+                            "confidence below 0.5" if (lv["recommendation_confidence"] or 0) < 0.5 else None))
+    memo += notes
+    out_ineligible = {v: why for v, (ok, why) in eligibility.items() if not ok}
+    allr = [lv, risk] + [r for k in ("prequalification", "compliance", "lead_time") for r in steps.get(k, {}).values()]
+    handoffs = sorted({fid for r in allr for fid in r["handoff"]["finding_ids"]} | {f["id"] for f in memo if f["handoff"]["needed"]})
+    mem = report("award_memo", f"{m['name']}: " + (f"recommend {rec}" if rec else "no recommendation") + f"; {len(handoffs)} items for a person",
+                 memo, recommended=rec, ineligible=out_ineligible, handoff_ids=handoffs, steps=steps, as_of=str(as_of))
+    mem["grounding"] = verify_grounding(mem, docs)
+    mem["models_used"] = []
+    return mem
+
+
+def render_text(mem):
+    L = [mem["summary"], ""]
+    for v, why in mem["ineligible"].items():
+        L.append(f"OUT  {v}: {why}")
+    lv = mem["steps"]["bid_leveling"]
+    L.append("")
+    for b in lv["bids"]:
+        tag = "OUT" if not b["eligible"] else f"#{b.get('rank', '-')}"
+        L.append(f"{tag:4} {b['vendor']:22} quoted {b['quoted_total']:>12,.0f}  leveled {b['leveled_total']:>12,.0f}  lead {b['lead_weeks']:g} wk")
+    L.append("")
+    for f in mem["findings"]:
+        L.append(f"[{f['status']}] {f['claim']}")
+    L.append("")
+    L.append("Delivery risk, highest first:")
+    for r in mem["steps"]["delivery_risk"]["ranking"]:
+        L.append(f"  {r['level']:6} {r['p_late']:.0%}  {r['item']} ({r['vendor']}), {r['downstream_activities']} activities wait")
+    L.append("")
+    g = mem["grounding"]
+    L.append(f"Grounding: {g['sources_checked']} sources checked, {len(g['failures'])} failures. Models used: none.")
+    L.append(f"For a person ({len(mem['handoff_ids'])}): " + ", ".join(mem["handoff_ids"]))
+    return "\n".join(L)

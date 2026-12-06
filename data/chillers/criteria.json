@@ -1,0 +1,69 @@
+{
+ "as_of": "2026-12-01",
+ "criteria": [
+  {
+   "id": "license_status",
+   "label": "Contractor license is active",
+   "kind": "text_equals",
+   "key": "License status",
+   "pass": "active"
+  },
+  {
+   "id": "license_expiry",
+   "label": "License valid for at least 90 more days",
+   "kind": "date_after",
+   "key": "License expires",
+   "days": 90
+  },
+  {
+   "id": "emr",
+   "label": "Experience modification rate (latest year)",
+   "kind": "number",
+   "key": "EMR",
+   "pick": "latest_year",
+   "pass_max": 1.0,
+   "fail_above": 1.25
+  },
+  {
+   "id": "trir",
+   "label": "Total recordable incident rate (latest year)",
+   "kind": "number",
+   "key": "TRIR",
+   "pick": "latest_year",
+   "pass_max": 2.5,
+   "fail_above": 4.0
+  },
+  {
+   "id": "years",
+   "label": "Years in business",
+   "kind": "number",
+   "key": "Years in business",
+   "pass_min": 5,
+   "fail_below": 2
+  },
+  {
+   "id": "current_ratio",
+   "label": "Current ratio",
+   "kind": "number",
+   "key": "Current ratio",
+   "pass_min": 1.2,
+   "fail_below": 0.9
+  },
+  {
+   "id": "litigation",
+   "label": "Litigation in last 5 years",
+   "kind": "number",
+   "key": "Litigation 5 years",
+   "pass_max": 0,
+   "fail_above": 2
+  },
+  {
+   "id": "bonding",
+   "label": "Bonding capacity",
+   "kind": "number",
+   "key": "Bonding capacity",
+   "pass_min": 20000000,
+   "fail_below": 10000000
+  }
+ ]
+}

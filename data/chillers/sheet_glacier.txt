@@ -1,0 +1,11 @@
+Datasheet: Glacier HVAC, GC-1200 (synthetic)
+
+--- page 1 ---
+Cooling capacity: 1250 kW
+COP: 5.7
+Supply voltage: 415 V
+
+--- page 2 ---
+Refrigerant: R-1234ze
+Sound level: 83 dBA
+Shipping mass: 8800 kg

@@ -1,0 +1,73 @@
+category,vendor,order_date,received_date
+chiller,Summit Cooling,2023-01-21,2023-06-19
+generator,Northfield Power,2023-02-01,2023-11-11
+switchgear,Borealis Switchgear,2023-02-25,2023-07-08
+switchgear,Apex Power Systems,2023-02-27,2023-08-01
+switchgear,Apex Power Systems,2023-03-09,2023-08-28
+switchgear,Borealis Switchgear,2023-03-13,2023-07-17
+switchgear,Cobalt Electric,2023-03-14,2023-06-13
+transformer,Ironwood Electric,2023-03-20,2024-03-21
+switchgear,Apex Power Systems,2023-03-24,2023-09-05
+switchgear,Delta Gear Works,2023-03-24,2023-10-11
+switchgear,Delta Gear Works,2023-04-02,2023-11-22
+chiller,Summit Cooling,2023-04-03,2023-11-14
+switchgear,Apex Power Systems,2023-04-07,2023-09-08
+generator,Apex Power Systems,2023-05-08,2024-01-08
+switchgear,Delta Gear Works,2023-05-09,2023-10-28
+generator,Apex Power Systems,2023-05-21,2024-02-21
+switchgear,Borealis Switchgear,2023-06-05,2023-10-05
+chiller,Glacier HVAC,2023-06-12,2023-11-04
+transformer,Meridian Transformers,2023-06-13,2024-05-30
+switchgear,Borealis Switchgear,2023-08-23,2024-01-08
+switchgear,Borealis Switchgear,2023-08-25,2023-12-30
+chiller,Summit Cooling,2023-09-04,2024-05-01
+switchgear,Delta Gear Works,2023-09-20,2024-03-15
+chiller,Summit Cooling,2023-10-05,2024-05-08
+chiller,Summit Cooling,2023-10-24,2024-07-08
+generator,Northfield Power,2023-10-27,2024-06-20
+generator,Apex Power Systems,2023-10-30,2024-08-06
+transformer,Ironwood Electric,2023-11-22,2025-01-06
+switchgear,Apex Power Systems,2023-12-06,2024-06-02
+switchgear,Delta Gear Works,2023-12-25,2024-06-30
+switchgear,Delta Gear Works,2023-12-26,2024-08-03
+generator,Northfield Power,2023-12-30,2024-06-27
+transformer,Meridian Transformers,2024-01-02,2024-09-28
+chiller,Glacier HVAC,2024-01-11,2024-06-30
+chiller,Summit Cooling,2024-01-22,2024-08-20
+generator,Apex Power Systems,2024-02-24,2024-12-01
+switchgear,Borealis Switchgear,2024-03-13,2024-07-28
+switchgear,Apex Power Systems,2024-03-18,2024-09-18
+chiller,Glacier HVAC,2024-03-24,2024-10-04
+switchgear,Apex Power Systems,2024-03-28,2024-08-24
+generator,Northfield Power,2024-04-09,2024-11-22
+switchgear,Cobalt Electric,2024-04-29,2024-09-08
+switchgear,Cobalt Electric,2024-05-31,2024-10-01
+chiller,Glacier HVAC,2024-07-24,2025-01-20
+switchgear,Apex Power Systems,2024-07-26,2025-01-10
+switchgear,Borealis Switchgear,2024-08-04,2024-12-17
+switchgear,Cobalt Electric,2024-08-15,2024-12-21
+switchgear,Delta Gear Works,2024-08-19,2025-02-14
+switchgear,Borealis Switchgear,2024-08-21,2025-01-04
+switchgear,Apex Power Systems,2024-08-27,2025-01-27
+switchgear,Cobalt Electric,2024-08-30,2025-03-02
+transformer,Ironwood Electric,2024-09-08,2025-04-30
+generator,Northfield Power,2024-09-25,2025-05-23
+switchgear,Cobalt Electric,2024-10-24,2025-03-28
+generator,Northfield Power,2024-11-01,2025-05-25
+transformer,Ironwood Electric,2024-11-19,2026-03-06
+transformer,Meridian Transformers,2024-11-23,2025-11-18
+switchgear,Cobalt Electric,2024-12-05,2025-02-15
+chiller,Glacier HVAC,2024-12-08,2025-07-19
+transformer,Ironwood Electric,2024-12-22,2026-01-22
+switchgear,Cobalt Electric,2025-01-07,2025-06-21
+switchgear,Delta Gear Works,2025-01-24,2025-06-25
+transformer,Meridian Transformers,2025-03-27,2026-02-26
+switchgear,Delta Gear Works,2025-04-01,2025-10-28
+switchgear,Cobalt Electric,2025-04-23,2025-09-08
+transformer,Ironwood Electric,2025-05-18,2026-07-04
+chiller,Glacier HVAC,2025-06-11,2025-11-07
+generator,Apex Power Systems,2025-06-19,2026-02-24
+transformer,Meridian Transformers,2025-06-23,2026-05-15
+generator,Apex Power Systems,2025-08-04,2026-03-21
+switchgear,Borealis Switchgear,2025-09-05,2026-01-30
+transformer,Meridian Transformers,2025-09-20,2026-07-05

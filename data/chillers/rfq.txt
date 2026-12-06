@@ -1,0 +1,11 @@
+RFQ CH-07: Water-cooled chiller plant, Block B (synthetic)
+Issued: 2026-10-30
+
+--- page 1 ---
+Scope items:
+S1. Water-cooled centrifugal chiller 1200 kW cooling, quantity 2
+S2. Chilled water pumps, quantity 4
+S3. Cooling tower fan assemblies
+S4. Witness performance test at factory
+S5. Delivery to site
+S6. Start-up and commissioning

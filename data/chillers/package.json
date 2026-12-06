@@ -1,0 +1,18 @@
+{
+ "name": "CH-07 chiller plant, Block B (synthetic)",
+ "as_of": "2026-12-01",
+ "category": "chiller",
+ "item": "Chiller plant CH-07",
+ "rfq": "rfq.txt",
+ "spec": "spec.txt",
+ "criteria": "criteria.json",
+ "bidders": {
+  "Glacier HVAC": {"bid": "bid_glacier.txt", "submittal": "sheet_glacier.txt", "prequal": "prequal/glacier.txt"},
+  "Summit Cooling": {"bid": "bid_summit.txt", "submittal": "sheet_summit.txt", "prequal": "prequal/summit.txt"},
+  "Polar Mechanical": {"bid": "bid_polar.txt", "prequal": "prequal/polar.txt"}
+ },
+ "schedule": "schedule.csv",
+ "pos": "pos.csv",
+ "history": "leadtime_history.csv",
+ "performance": "vendor_performance.csv"
+}

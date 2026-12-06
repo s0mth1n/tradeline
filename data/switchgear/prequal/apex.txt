@@ -1,0 +1,18 @@
+Vendor: Apex Power Systems
+
+--- page 1: License register ---
+License status: active
+License expires: 2027-09-30
+
+--- page 2: Safety ---
+EMR 2024: 0.85
+EMR 2025: 0.82
+TRIR 2025: 1.1
+
+--- page 3: Financial ---
+Years in business: 18
+Current ratio: 1.8
+Bonding capacity: Rs 120,000,000
+
+--- page 4: Legal ---
+Litigation 5 years: 0

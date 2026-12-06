@@ -1,0 +1,4 @@
+po,item,vendor,status,order_date,promised_date
+PO-3101,Transformer T1,Ironwood Electric,in_production,2026-03-02,2027-02-15
+PO-3102,Generator G1,Northfield Power,ordered,2026-09-14,2027-05-20
+PO-3103,Chiller CH-1,Summit Cooling,ordered,2026-10-05,2027-04-30
