@@ -1,0 +1,11 @@
+Datasheet: Velmar Chillers, VM-1250 (synthetic)
+Source: synthetic, hand-written for this demo, not a real manufacturer
+
+--- page 1 ---
+Cooling capacity: 1250 kW
+COP: 5.6
+Supply voltage: 415 V
+
+--- page 2 ---
+Sound level: 80 dBA
+Shipping mass: 9000 kg

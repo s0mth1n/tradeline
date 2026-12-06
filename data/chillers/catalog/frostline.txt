@@ -1,0 +1,12 @@
+Datasheet: Frostline Systems, FL-1300 (synthetic)
+Source: synthetic, hand-written for this demo, not a real manufacturer
+
+--- page 1 ---
+Cooling capacity: 1300 kW
+Coefficient of performance: 5.8
+Supply voltage: 415 V
+
+--- page 2 ---
+Refrigerant: R-1234ze
+Sound level: 82 dBA
+Shipping mass: 8600 kg

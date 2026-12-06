@@ -42,7 +42,7 @@ Nothing we found chains prequal, spec compliance, leveling to a common scope, a 
 | Idea | From | Built? |
 |---|---|---|
 | Check qty x unit price and stated totals | bidreader's arithmetic check (its README) | Yes, our own rule, flagged to a person |
-| Cite page and exact text for every value | bidreader, rfp-intelligence | Already built before the research (180 of 180 sources verified) |
+| Cite page and exact text for every value | bidreader, rfp-intelligence | Already built before the research (218 of 218 sources verified across both packages) |
 | Code decides, the model only reads and its output is checked against the file | RLFreddy, bidreader | Already the design, now also covers the local model |
 | Person approves, with a durable record | RLFreddy (immutable approval) | Yes: hash-chained decision log, CLI only, approve needs open items acknowledged |
 | Scope gaps and exclusions surfaced | Procore, Boon, BidLevel pages | Already built (imputed, gap, excluded findings) |
@@ -50,7 +50,8 @@ Nothing we found chains prequal, spec compliance, leveling to a common scope, a 
 | Plug numbers for missing scope | r/estimators | Already built (median of other bids, marked imputed) |
 | Apply addenda to the base documents | rfp-intelligence | Not built. A later step |
 | Free-model friendly, runs locally | bidreader, r/procurement privacy comment | Yes (optional local model) |
-| Vendor discovery and outreach | Devpost entries, Procore network | Not built on purpose: the brief penalizes invented vendors |
+| Vendor discovery | Devpost entries (LLM vendor search), Procore network | Built differently: ranks suppliers from a supplied list with a source on every row plus the user's own history, drops unsourced rows. No outreach, no web search, no invented names |
+| Equivalent product search | Submittal-review products (spec vs submittal) | Built on the same compliance check: candidate datasheets supplied by a person, each marked equivalent, possible, unsourced or falls short |
 
 ## Honest limits
 

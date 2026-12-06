@@ -1,0 +1,12 @@
+Datasheet: Norrcool, NC-1200 (synthetic)
+Source: synthetic, hand-written for this demo, not a real manufacturer
+
+--- page 1 ---
+Cooling capacity: 1200 kW
+COP: 5.3
+Supply voltage: 415 V
+
+--- page 2 ---
+Refrigerant: R-134a
+Sound level: 84 dBA
+Shipping mass: 8900 kg

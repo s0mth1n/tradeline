@@ -1,0 +1,12 @@
+Datasheet: Tessaro Power, TP-4K switchboard (synthetic)
+Source: synthetic, hand-written for this demo, not a real manufacturer
+
+--- page 1 ---
+Rated continuous current: 4200 A
+Short-circuit rating: 65 kA
+Rated voltage: 480 V
+
+--- page 2 ---
+Bus material: Copper
+Operating temperature: 40 C
+Mass: 4400 kg

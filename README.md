@@ -2,10 +2,12 @@
 
 A small suite of procurement specialists that pass work to each other. Built for the Kaya AI Grand Challenge, Track 3 (Vertical Agents). All data in this repo is synthetic and labeled so. No client data, no real vendors.
 
-Five specialists share one output format. Each one can be called alone over MCP, or all together as a pipeline that ends in an award memo.
+Seven specialists share one output format. Each one can be called alone over MCP, or all together as a pipeline that ends in an award memo.
 
     pre-qualification -> spec compliance -> bid leveling -> lead time -> delivery risk -> award memo
          (who may bid)    (who fits the spec)  (what it costs)  (how long)     (what is late)   (a person signs)
+
+Two more specialists work beside the chain, from records the user supplies and never from memory: product discovery (equivalent products from supplied datasheets) and vendor discovery (other suppliers from a supplied list, ranked on evidence).
 
 Pre-qualification and compliance can take a vendor out. Leveling ranks only the vendors left. The lead time range checks each vendor's promised weeks. Risk uses the chosen vendor and the schedule. The memo never orders anything: a purchase order always needs a person.
 
@@ -27,6 +29,8 @@ Python 3.9 or newer. Standard library only. Nothing to install.
 | `level_bids` | RFQ scope, bids | every bid on the same scope, gaps priced from the other bids and marked, ranked, with a confidence |
 | `predict_lead_time` | order history CSV, category, vendor | P10, P50, P90 weeks, the basis, and a check of the vendor's promise |
 | `assess_delivery_risk` | schedule CSV, PO CSV, history, vendor performance | chance each item is late, ranked by how many activities wait on it |
+| `find_equivalents` | spec text, candidate datasheet files (each with a title line and a `Source:` line) | each candidate marked equivalent, possible, unsourced or falls short, with why, citing spec and datasheet lines |
+| `discover_vendors` | supplier list CSV (vendor, category, source, optional region and certifications), optional own history | candidate suppliers ranked on stated evidence, rows without a source dropped, each handed to pre-qualification |
 | `run_package` | a package folder | the award memo with all of the above |
 | `verify_grounding` | any result, the documents | whether every source excerpt appears word for word |
 
@@ -41,7 +45,7 @@ A Report adds the lowest confidence among its findings and the list of findings 
 
 ## Rules it keeps
 
-- **Sources.** Each source gives document, page, line and the exact text. `verify_grounding` checks this mechanically. On both demo packages every source passes (109 and 71 sources).
+- **Sources.** Each source gives document, page, line and the exact text. `verify_grounding` checks this mechanically. On both demo packages every source passes (128 and 90 sources).
 - **Confidence and handoff.** Confidence is a number from 0 to 1 built from stated deductions (imputed share, thin margin, open conditions, few bids). Anything unclear, missing, borderline or below 0.5 sets `handoff.needed`.
 - **No invention.** The suite only reports vendors, items and numbers that appear in the input. A missing datasheet value is "missing", not a guess. If nobody priced a scope item, there is no recommendation. Imputed prices are the median of other bids and are always labeled.
 - **No built-in answers.** There is no vendor, product or price in the code. Tests rename vendors, shuffle bids and multiply all prices by 3, and the result moves with the input. The chiller package was written after the code and run unchanged. One bug showed up there (values with no unit, like COP, crashed the compliance check). It is fixed and has a test.
@@ -76,10 +80,14 @@ Leave one out over 72 synthetic past orders: 72% fell inside the predicted P10 t
 
 ## What is not built
 
-- **Product discovery and vendor discovery.** They need live web search, and the brief penalizes invented vendors and products. A weak version would invent things, so it is left out.
+- **Finding products and vendors on its own.** Discovery works only on records a person supplies (datasheet files, a supplier list with a source for every row, the user's own history). It does not search the web, because a model asked to list suppliers invents them and the brief penalizes that. The supplied lists in `data/` are synthetic and hand-written, so the ranking shows the method and says nothing about the real market. A list is a lead, not a clearance: every discovered vendor goes to pre-qualification first.
 - Reading scanned PDFs or images (the local model reads text only). Inputs are text with `--- page N ---` markers.
 - Abbreviations are linked only by initials (COP to "Coefficient of performance", when exactly one datasheet key matches). Other abbreviations still go to a person as missing.
 - Imputing a missing price by the median is a simple rule. It is flagged, and it lowers confidence, but it is not market pricing.
+
+## Private deployment
+
+`./deploy.sh` runs the tests, both packages and an MCP handshake with no network and no model, in under a second (Python 3.9+, standard library). `./deploy.sh model.gguf` adds one messy bid read by a local open-weight model through llama-cpp-python. Tested here on 1 vCPU, 2 GB RAM, no GPU. What is not measured: accuracy against a cloud model (no cloud model was run), and no container image is provided.
 
 ## Taken from existing work
 
@@ -99,7 +107,7 @@ See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers
                       leadtime.py, risk.py, pipeline.py, mcp_server.py, demo.py
     data/switchgear/  RFQ, 4 bids, spec, 3 datasheets, 4 evidence packs, schedule, POs, history
     data/chillers/    a second package, written after the code
-    tests/            53 tests
+    tests/            61 tests
 
 Adding your own package: copy a folder, edit `package.json`.
 

@@ -366,8 +366,82 @@ class DecisionLog(unittest.TestCase):
 
     def test_mcp_cannot_approve(self):
         names = list(mcp_server.TOOLS)
-        self.assertEqual(len(names), 7)
+        self.assertEqual(len(names), 9)
         self.assertFalse([n for n in names if "approve" in n or "record" in n])
+
+
+class Discovery(unittest.TestCase):
+    SPEC = Doc("spec", "1.1 Rated current shall be not less than 100 A.\n1.2 Enclosure shall be NEMA 3R.")
+
+    def cat(self, **sheets):
+        return {k: Doc(k, v) for k, v in sheets.items()}
+
+    def test_names_come_only_from_the_supplied_files(self):
+        from tradeline.discovery import find_equivalents
+        cat = self.cat(a="Datasheet: Maker A, M1\nSource: x\nRated current: 120 A\nEnclosure: NEMA 3R",
+                       b="Datasheet: Maker B, M2\nSource: x\nRated current: 80 A\nEnclosure: NEMA 3R")
+        r = find_equivalents(self.SPEC, cat)
+        self.assertEqual([c["candidate"] for c in r["candidates"]], ["Maker A, M1", "Maker B, M2"])
+        self.assertEqual([c["status"] for c in r["candidates"]], ["equivalent", "falls_short"])
+        for f in r["findings"]:
+            self.assertTrue(f["sources"])
+        self.assertTrue(verify_grounding(r, cat | {"spec": self.SPEC})["grounded"])
+
+    def test_no_source_line_means_no_equivalent(self):
+        from tradeline.discovery import find_equivalents
+        r = find_equivalents(self.SPEC, self.cat(a="Datasheet: Maker A, M1\nRated current: 120 A\nEnclosure: NEMA 3R"))
+        self.assertEqual(r["candidates"][0]["status"], "unsourced")
+
+    def test_missing_item_is_possible_not_equivalent(self):
+        from tradeline.discovery import find_equivalents
+        r = find_equivalents(self.SPEC, self.cat(a="Datasheet: Maker A, M1\nSource: x\nRated current: 120 A"))
+        c = r["candidates"][0]
+        self.assertEqual((c["status"], c["not_stated"]), ("possible", 1))
+
+    def test_a_file_with_no_title_is_not_named_by_us(self):
+        from tradeline.discovery import find_equivalents
+        r = find_equivalents(self.SPEC, self.cat(a="Rated current: 120 A"))
+        self.assertEqual(r["candidates"], [])
+        self.assertEqual(r["findings"][0]["status"], "unnamed")
+
+    CSV = ("vendor,category,region,certifications,source\n"
+           "Alpha,widget,north,iso 9001,list row 2\n"
+           "Beta,widget,south,,list row 3\n"
+           "Gamma,widget,north,iso 9001,\n"
+           "Delta,gadget,north,iso 9001,list row 5\n"
+           "Bidder,widget,north,iso 9001,list row 6\n")
+
+    def test_vendors_are_ranked_on_evidence_and_unsourced_are_dropped(self):
+        from tradeline.discovery import discover_vendors
+        r = discover_vendors(Doc("s", self.CSV), "widget", exclude={"Bidder"}, region="north", require_certs=["iso 9001"])
+        self.assertEqual([c["vendor"] for c in r["candidates"]], ["Alpha", "Beta"])
+        self.assertEqual(r["skipped_unsourced"], ["Gamma"])
+        self.assertEqual(r["next_step"], "prequalify_vendor")
+        self.assertTrue(all(f["handoff"]["needed"] for f in r["findings"] if f["status"] == "candidate"))
+        self.assertTrue(verify_grounding(r, {"s": Doc("s", self.CSV)})["grounded"])
+
+    def test_own_history_raises_a_vendor(self):
+        from tradeline.discovery import discover_vendors
+        hist = [{"category": "widget", "vendor": "Beta", "weeks": 10, "row": i} for i in range(5)]
+        base = discover_vendors(Doc("s", self.CSV), "widget", region="north", require_certs=["iso 9001"])
+        r = discover_vendors(Doc("s", self.CSV), "widget", history_rows=hist, region="north", require_certs=["iso 9001"])
+        beta = next(c for c in r["candidates"] if c["vendor"] == "Beta")
+        self.assertGreater(beta["score"], next(c for c in base["candidates"] if c["vendor"] == "Beta")["score"])
+        self.assertTrue(any("5 past widget orders" in e for e in beta["evidence"]))
+
+    def test_packages_carry_discovery_into_the_memo(self):
+        for pkg, top in (("switchgear", "Quillon"), ("chillers", "Frostline")):
+            m = run_package(os.path.join(ROOT, "data", pkg))
+            self.assertTrue(m["steps"]["product_discovery"]["candidates"][0]["candidate"].startswith(top))
+            self.assertTrue(m["grounding"]["grounded"])
+            bidders = {c["vendor"] for c in m["steps"]["vendor_discovery"]["candidates"]}
+            self.assertFalse(bidders & set(json.load(open(os.path.join(ROOT, "data", pkg, "package.json")))["bidders"]))
+
+    def test_mcp_tools(self):
+        out = mcp_server.t_equiv({"spec": self.SPEC.text, "catalog": {"a": "Datasheet: A, M\nSource: x\nRated current: 120 A\nEnclosure: NEMA 3R"}})
+        self.assertEqual(out["candidates"][0]["status"], "equivalent")
+        out = mcp_server.t_vendors({"suppliers_csv": self.CSV, "category": "widget"})
+        self.assertEqual(len(out["candidates"]), 3)
 
 
 class StubModel:

@@ -6,10 +6,11 @@ from datetime import date
 from .common import Doc, finding, parse_date, report
 from .compliance import check_compliance
 from .leadtime import predict_lead_time, read_history
+from .discovery import discover_vendors, find_equivalents
 from .leveling import level_bids
 from .prequal import prequalify
 from .questions import vendor_questions
-from .risk import assess_risk
+from .risk import assess_risk, read_csv
 
 
 def verify_grounding(result, docs):
@@ -96,6 +97,13 @@ def run_package(path, llm=None):
     risk = assess_risk(sched.text, get(m["pos"]).text if m.get("pos") else None, hist, get(m["performance"]).text, as_of,
                        {m["item"]: rec} if rec else {}, m["schedule"])
     steps["delivery_risk"] = risk
+    if m.get("catalog"):
+        steps["product_discovery"] = find_equivalents(spec, {rel: get(rel) for rel in m["catalog"]}, set(m.get("considered_products", [])))
+    if m.get("suppliers"):
+        perf = [{"vendor": r["vendor"].strip(), "slip_days": (parse_date(r["actual_date"]) - parse_date(r["promised_date"])).days}
+                for r in read_csv(get(m["performance"]).text, {"vendor", "po", "promised_date", "actual_date"}, "vendor_performance")]
+        steps["vendor_discovery"] = discover_vendors(get(m["suppliers"]), m["category"], exclude=set(m["bidders"]), history_rows=hist,
+                                                     perf_rows=perf, region=m.get("region"), require_certs=m.get("require_certs", []))
     memo = [finding("memo:approval", "A purchase order needs a person's approval. This memo recommends and does not order.", "needs_approval", 1.0, [],
                     "a person approves or rejects the award")]
     if rec:
@@ -108,10 +116,21 @@ def run_package(path, llm=None):
                             "confidence below 0.5" if (lv["recommendation_confidence"] or 0) < 0.5 else None))
     memo += notes
     out_ineligible = {v: why for v, (ok, why) in eligibility.items() if not ok}
+    for k in ("product_discovery", "vendor_discovery"):
+        if k in steps:
+            n = len(steps[k]["candidates"])
+            top = steps[k]["candidates"][0] if n else None
+            lead = (f" Best: {top['candidate']} ({top['status']})." if k == "product_discovery" else f" Top: {top['vendor']}. Pre-qualify before inviting.") if top else ""
+            if k == "product_discovery" and "vendor_discovery" in steps and top:
+                makers = [c["vendor"] for c in steps["vendor_discovery"]["candidates"] if top["candidate"].lower().startswith(c["vendor"].lower())]
+                if makers:
+                    lead += f" Its maker, {makers[0]}, is also in the supplier list."
+            memo.append(finding(f"memo:{k}", f"{steps[k]['summary']}.{lead}", "info", 0.7, [], None))
     allr = [lv, risk] + [r for k in ("prequalification", "compliance", "lead_time") for r in steps.get(k, {}).values()]
     handoffs = sorted({fid for r in allr for fid in r["handoff"]["finding_ids"]} | {f["id"] for f in memo if f["handoff"]["needed"]})
     mem = report("award_memo", f"{m['name']}: " + (f"recommend {rec}" if rec else "no recommendation") + f"; {len(handoffs)} items for a person",
                  memo, recommended=rec, ineligible=out_ineligible, handoff_ids=handoffs, steps=steps, as_of=str(as_of))
+    mem["discovery_followups"] = sorted(f["id"] for k in ("product_discovery", "vendor_discovery") if k in steps for f in steps[k]["findings"] if f["handoff"]["needed"])
     mem["vendor_questions"] = vendor_questions(mem)
     mem["grounding"] = verify_grounding(mem, docs)
     mem["models_used"] = [{"name": llm.name, "role": "reads bids in unknown layouts; output checked against the text"}] if llm else []
@@ -139,6 +158,20 @@ def render_text(mem):
             L.append(f"  {v}: {len(qs)}")
             for q in qs[:3]:
                 L.append(f"    - {q['question'][:150]}")
+    pdv = mem["steps"].get("product_discovery")
+    if pdv:
+        L.append("")
+        L.append("Equivalent products, from the supplied datasheets only:")
+        for c in pdv["candidates"]:
+            L.append(f"  {c['status']:11} {c['candidate']}  ({c['complies']} comply, {c['deviates']} deviate, {c['not_stated']} not stated)")
+    vd = mem["steps"].get("vendor_discovery")
+    if vd:
+        L.append("")
+        L.append("Other suppliers from the supplied list, ranked on evidence (pre-qualify before inviting):")
+        for c in vd["candidates"]:
+            L.append(f"  #{c['rank']} {c['vendor']}: " + "; ".join(c["evidence"]))
+        if vd["skipped_unsourced"]:
+            L.append("  not ranked, no source: " + ", ".join(vd["skipped_unsourced"]))
     L.append("")
     L.append("Delivery risk, highest first:")
     for r in mem["steps"]["delivery_risk"]["ranking"]:

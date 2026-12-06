@@ -9,6 +9,7 @@ from .compliance import check_compliance
 from .leadtime import predict_lead_time, read_history
 from .leveling import level_bids
 from .pipeline import run_package, verify_grounding
+from .discovery import discover_vendors, find_equivalents
 from .llm import maybe_llm
 from .prequal import prequalify
 from .risk import assess_risk
@@ -65,6 +66,21 @@ def t_package(p):
     return run_package(path, maybe_llm())
 
 
+def t_equiv(p):
+    return find_equivalents(text_doc(p, "spec"), docs_from(need(p, "catalog", dict)), set(p.get("exclude") or []))
+
+
+def t_vendors(p):
+    hist = read_history(p["history_csv"]) if p.get("history_csv") else []
+    perf = []
+    if p.get("performance_csv"):
+        from .risk import read_csv
+        perf = [{"vendor": r["vendor"].strip(), "slip_days": (parse_date(r["actual_date"]) - parse_date(r["promised_date"])).days}
+                for r in read_csv(p["performance_csv"], {"vendor", "po", "promised_date", "actual_date"}, "performance_csv")]
+    return discover_vendors(text_doc(p, "suppliers_csv"), need(p, "category", str), set(p.get("exclude") or []), hist, perf,
+                            p.get("region"), p.get("require_certs") or [])
+
+
 def t_verify(p):
     docs = docs_from(need(p, "documents", dict))
     return verify_grounding(need(p, "result", dict), docs)
@@ -82,6 +98,12 @@ TOOLS = {
     "assess_delivery_risk": ("Chance each item arrives late, ranked by downstream impact.", t_risk,
                              {"required": ["schedule_csv", "history_csv", "performance_csv", "as_of"],
                               "properties": {"schedule_csv": STR, "pos_csv": STR, "history_csv": STR, "performance_csv": STR, "as_of": STR, "awards": {"type": "object"}}}),
+    "find_equivalents": ("Check candidate product datasheets, supplied by the caller, against a spec. Never names a product that was not supplied.", t_equiv,
+                         {"required": ["spec", "catalog"], "properties": {"spec": STR, "catalog": DOCS, "exclude": {"type": "array", "items": STR}}}),
+    "discover_vendors": ("Rank candidate suppliers from a supplied list (CSV with a source column) and the caller's own history. Never names a vendor that was not supplied.",
+                         t_vendors, {"required": ["suppliers_csv", "category"], "properties": {
+                             "suppliers_csv": STR, "category": STR, "exclude": {"type": "array", "items": STR}, "history_csv": STR,
+                             "performance_csv": STR, "region": STR, "require_certs": {"type": "array", "items": STR}}}),
     "run_package": ("Run the whole suite on a package folder and return the award memo.", t_package,
                     {"required": ["path"], "properties": {"path": STR}}),
     "verify_grounding": ("Check that every source excerpt in a result appears word for word in the named document.", t_verify,
