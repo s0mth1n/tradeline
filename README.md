@@ -16,9 +16,16 @@ Pre-qualification and compliance can take a vendor out. Leveling ranks only the 
     python3 -m tradeline.demo data/switchgear     # the award memo
     python3 -m tradeline.demo data/chillers       # a package the code was not tuned on
     ./run_offline.sh                              # tests, then both memos
+    python3 -m tradeline.web                      # the memo in a browser, http://127.0.0.1:8765
     python3 -m tradeline.mcp_server               # MCP over stdio
 
 Python 3.9 or newer. Standard library only. Nothing to install.
+
+### Web page
+
+`python3 -m tradeline.web` starts a local page (localhost only, no network, no model) and opens it. It loads the demo purchase and shows the recommendation, the bids with quoted and leveled prices, who is out and why, lead time ranges against what each vendor promised, delivery risk, open items, questions per vendor and the discovery results. Every claim opens to the document, page and line it was read from. A package menu switches between the two demo purchases.
+
+The Decision section records approve or reject into the same hash-chained file as the command line (`data/<package>/decisions.jsonl`, not committed). Approving needs each open item that still concerns a vendor in the race to be ticked, the same rule as `decide`. The page places no order, and the MCP server still has no approve tool. Screenshots: `docs/ui-top.png`, `docs/ui-full.png`.
 
 ## What each specialist does
 
@@ -111,7 +118,7 @@ See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers
                       leadtime.py, risk.py, pipeline.py, mcp_server.py, demo.py
     data/switchgear/  RFQ, 4 bids, spec, 3 datasheets, 4 evidence packs, schedule, POs, history
     data/chillers/    a second package, written after the code
-    tests/            62 tests
+    tests/            66 tests
 
 Adding your own package: copy a folder, edit `package.json`.
 

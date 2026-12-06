@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tradeline | Award memo</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#1c1b19;--mute:#6b675e;--rule:#d6d0c2;--soft:#ebe6da;--acc:#17613f;--red:#a8321f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Inter","Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+h1,h2,h3{font-family:"Arial Narrow","Liberation Sans Narrow","Roboto Condensed","Helvetica Neue",Arial,sans-serif;font-stretch:condensed;font-weight:700;letter-spacing:.2px;margin:0}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 32px;border-bottom:1px solid var(--rule)}
+header .brand{font:700 26px "Arial Narrow","Liberation Sans Narrow",Arial,sans-serif}
+header .meta{display:flex;gap:18px;align-items:center;color:var(--mute);font-size:13px}
+select,input,textarea,button{font:inherit;color:inherit}
+select{background:var(--bg);border:1px solid var(--rule);padding:5px 8px}
+.wrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px;max-width:1360px;margin:0 auto;padding:0 32px}
+nav{position:sticky;top:0;align-self:start;padding-top:28px;display:flex;flex-direction:column;gap:2px}
+nav a{color:var(--mute);text-decoration:none;padding:5px 0;border-bottom:1px solid transparent;font-size:14px}
+nav a:hover{color:var(--ink)}nav a.on{color:var(--ink);font-weight:600}
+nav .n{font-size:12px;color:var(--mute);margin-left:6px}
+main{padding:28px 0 90px;min-width:0}a{color:var(--acc)}
+section{padding:26px 0 30px;border-top:1px solid var(--rule)}section:first-of-type{border-top:0;padding-top:0}
+h2{font-size:30px;margin-bottom:6px}.sub{color:var(--mute);margin:0 0 16px;max-width:820px}
+.rec{font-size:52px;line-height:1.05;margin:6px 0 4px}.rec b{color:var(--acc)}
+.facts{display:flex;gap:44px;margin:18px 0 6px;flex-wrap:wrap}.facts div span{display:block;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.6px}.facts div b{font:700 26px "Arial Narrow","Liberation Sans Narrow",Arial,sans-serif}
+.hold{margin-top:16px;padding:10px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);max-width:820px}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);font-weight:600;padding:6px 10px 6px 0;border-bottom:2px solid var(--ink)}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.out td{color:var(--mute)}tr.out td.v{text-decoration:line-through;text-decoration-color:var(--rule)}
+.tag{font-size:12px;font-weight:600;padding:1px 7px;border:1px solid var(--rule);white-space:nowrap}.tag.good{color:var(--acc);border-color:var(--acc)}.tag.bad{color:var(--red);border-color:var(--red)}
+details{margin:2px 0}summary{cursor:pointer;color:var(--acc);font-size:13px}summary:hover{text-decoration:underline}
+.src{margin:6px 0 4px;padding-left:12px;border-left:2px solid var(--rule);font-size:13px}.src code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px}
+.src .where{color:var(--mute);font-size:12px}
+.find{padding:6px 0;border-bottom:1px dotted var(--rule)}.find:last-child{border:0}
+.bar{display:inline-block;height:10px;background:var(--soft);width:140px;vertical-align:middle;margin-right:8px}.bar i{display:block;height:100%;background:var(--ink)}.bar.hi i{background:var(--red)}
+.leg{font-size:12px;color:var(--mute);margin-top:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
+.q{padding:8px 0;border-bottom:1px solid var(--rule)}.q b{display:block;font-family:"Arial Narrow","Liberation Sans Narrow",Arial,sans-serif;font-size:20px}
+.dec{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px}
+label.ck{display:flex;gap:9px;padding:5px 0;font-size:13.5px;align-items:flex-start}label.ck input{margin-top:4px}
+.field{display:block;margin:0 0 12px}.field>span{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);margin-bottom:3px}
+.field input:not([type=checkbox]),.field textarea{width:100%;background:#fbf9f4;border:1px solid var(--rule);padding:8px}
+.btns{display:flex;gap:12px;margin-top:6px}
+button{cursor:pointer;padding:10px 22px;border:1px solid var(--ink);background:var(--bg);font-weight:600}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}button.no:hover{background:var(--soft)}button:disabled{opacity:.45;cursor:not-allowed}
+.msg{margin-top:12px;min-height:22px}.msg.err{color:var(--red)}.msg.ok{color:var(--acc)}
+.log .e{padding:8px 0;border-bottom:1px solid var(--rule);font-size:13.5px}.log .h{font:11.5px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);word-break:break-all}
+.chk{font-size:13px;margin-bottom:8px}
+.badge{display:inline-block;margin-left:10px;font:600 12px Inter,Arial,sans-serif;color:var(--red);border:1px solid var(--red);padding:1px 7px;vertical-align:middle}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}nav{display:none}.two,.dec{grid-template-columns:1fr}.rec{font-size:38px}}
+</style></head><body>
+<header><div class="brand">Tradeline</div><div class="meta"><span id="pkgmeta"></span><label>Package <select id="pkg"></select></label></div></header>
+<div class="wrap"><nav id="nav"></nav><main id="app"><p class="sub">Loading the memo...</p></main></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let D=null;
+const fmt=(n,c)=>n==null?"not read":Number(n).toLocaleString("en-IN",{maximumFractionDigits:0});
+const wk=n=>n==null?"not stated":(+n).toFixed(n%1?1:0)+" wk";
+function srcs(list){
+  if(!list||!list.length)return '<div class="src"><span class="where">No source line: this is a rule of the memo, not a claim from a document.</span></div>';
+  return list.map(s=>`<div class="src"><div class="where">${esc(s.doc)}, page ${esc(s.page)}, line ${esc(s.line)}</div><code>${esc(s.excerpt)}</code></div>`).join("");
+}
+function finds(fs){
+  return fs.map(f=>`<div class="find"><div>${esc(f.claim)} <span class="tag ${['fail','deviates'].includes(f.status)?'bad':''}">${esc(f.status)}</span></div>${srcs(f.sources)}</div>`).join("");
+}
+function allFindings(m){const o={};(function w(x){if(Array.isArray(x)){x.forEach(w)}else if(x&&typeof x==="object"){for(const k in x){if(k==="findings"&&Array.isArray(x[k]))x[k].forEach(f=>{if(f.id&&!o[f.id])o[f.id]=f});else w(x[k])}}})(m);return o}
+function section(id,title,sub,body,count){return `<section id="${id}" data-title="${esc(title)}" data-count="${count==null?'':count}"><h2>${esc(title)}</h2><p class="sub">${sub}</p>${body}</section>`}
+function render(){
+  const m=D.memo,st=m.steps,bids=st.bid_leveling.bids,cur=(bids[0]||{}).currency||"";
+  const rec=bids.find(b=>b.vendor===m.recommended);
+  const fall=allFindings(m);
+  let h="";
+  h+=`<section id="award" data-title="Recommendation"><div class="sub" style="margin:0">${esc(m.summary.split(":")[0])}${m.synthetic_data?'<span class="badge">synthetic data</span>':''}</div>`+
+   (m.recommended?`<h1 class="rec">Recommended: <b>${esc(m.recommended)}</b></h1>`:`<h1 class="rec">No vendor recommended</h1>`)+
+   `<div class="facts">${rec?`<div><span>Leveled price (${esc(cur)})</span><b>${fmt(rec.leveled_total)}</b></div><div><span>Promised lead time</span><b>${wk(rec.lead_weeks)}</b></div>`:""}
+    <div><span>Open items for a person</span><b>${D.open_items.length}</b></div>
+    <div><span>Sources checked word for word</span><b>${m.grounding.sources_checked} of ${m.grounding.sources_checked+m.grounding.failures.length}</b></div>
+    <div><span>Model used</span><b>${m.models_used.length?esc(m.models_used.map(x=>x.name).join(", ")):"none"}</b></div></div>
+    <div class="hold"><b>This memo recommends. It does not order.</b> A purchase order needs a person's approval. <a href="#decision">Go to the decision.</a></div></section>`;
+  // bids
+  let rows=bids.map(b=>{
+    const lf=(st.bid_leveling.findings||[]).filter(f=>f.id.includes(":"+b.vendor+":")||f.id.includes(b.vendor));
+    const det=lf.length?`<details><summary>${lf.length} adjustment${lf.length>1?"s":""} and sources</summary>${finds(lf)}</details>`:"";
+    const tag=b.eligible?(b.rank==1?`<span class="tag good">#1 recommended</span>`:`<span class="tag">#${b.rank||"-"}</span>`):`<span class="tag bad">out</span>`;
+    return `<tr class="${b.eligible?"":"out"}"><td>${tag}</td><td class="v"><b>${esc(b.vendor)}</b>${det}</td><td class="num">${fmt(b.quoted_total)}</td><td class="num">${b.imputed_total?"+ "+fmt(b.imputed_total):"-"}</td><td class="num"><b>${fmt(b.leveled_total)}</b></td><td class="num">${wk(b.lead_weeks)}</td></tr>`}).join("");
+  h+=section("bids","Bids on the same scope","Quoted price, plus the scope a bidder left out priced at the median of the others, gives the leveled price. Open an adjustment to see the lines it came from.",
+   `<table><tr><th></th><th>Vendor</th><th class="num">Quoted (${esc(cur)})</th><th class="num">Added scope</th><th class="num">Leveled</th><th class="num">Lead</th></tr>${rows}</table>`,bids.length);
+  // out
+  const outs=Object.entries(m.ineligible);
+  const outHtml=outs.length?outs.map(([v,why])=>{
+    const fs=[...(st.prequalification[v]?.findings||[]),...((st.compliance||{})[v]?.findings||[])].filter(f=>!["pass","complies"].includes(f.status));
+    return `<div class="q"><b>${esc(v)}</b>${esc(why.length>260?why.slice(0,257)+"...":why)}<details><summary>${fs.length} finding${fs.length!=1?"s":""} with source lines</summary>${finds(fs)}</details></div>`}).join(""):"<p>Nobody was excluded.</p>";
+  h+=section("out","Out of the race, with the reason","Each exclusion is a rule that failed, with the line of the document it was read from. Missing information is reported as missing, never filled in.",outHtml,outs.length);
+  // lead/risk
+  const lt=st.lead_time;const vs=Object.keys(lt).filter(v=>lt[v].range);
+  const mx=Math.max(10,...vs.map(v=>lt[v].range.p90),...bids.map(b=>b.lead_weeks||0))*1.08;
+  const W=560,L=140,X=w=>L+(w/mx)*(W-L-20);
+  let svg=`<svg viewBox="0 0 ${W} ${vs.length*44+34}" width="100%" role="img" aria-label="Lead time P10 to P90 per vendor with promised weeks">`;
+  for(let t=0;t<=mx;t+=Math.ceil(mx/6/5)*5){svg+=`<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${vs.length*44+6}" stroke="#d6d0c2"/><text x="${X(t)}" y="${vs.length*44+24}" font-size="12" fill="#6b675e" text-anchor="middle">${t}</text>`}
+  vs.forEach((v,i)=>{const r=lt[v].range,y=i*44+26,b=bids.find(x=>x.vendor===v)||{};
+    svg+=`<text x="0" y="${y+4}" font-size="13" fill="${b.eligible===false?'#6b675e':'#1c1b19'}">${esc(v)}</text><rect x="${X(r.p10)}" y="${y-6}" width="${X(r.p90)-X(r.p10)}" height="12" fill="#cfc8b6"/><line x1="${X(r.p50)}" x2="${X(r.p50)}" y1="${y-10}" y2="${y+10}" stroke="#1c1b19" stroke-width="3"/>`;
+    if(b.lead_weeks!=null)svg+=`<path d="M${X(b.lead_weeks)} ${y-12} l5 -7 h-10 z" fill="#a8321f"/><line x1="${X(b.lead_weeks)}" x2="${X(b.lead_weeks)}" y1="${y-12}" y2="${y+12}" stroke="#a8321f" stroke-dasharray="2 2"/>`});
+  svg+="</svg>";
+  const rk=st.delivery_risk.ranking.map(r=>`<tr><td>${esc(r.item)}<div class="where" style="color:var(--mute);font-size:12px">${esc(r.vendor)}, needed ${esc(r.needed_on_site)}</div></td><td><span class="bar ${r.level==="high"?"hi":""}"><i style="width:${Math.round(r.p_late*100)}%"></i></span>${Math.round(r.p_late*100)}%</td><td class="num">${r.downstream_activities}</td><td><span class="tag ${r.level==="high"?"bad":""}">${esc(r.level)}</span></td></tr>`).join("");
+  const basis=vs.map(v=>`${esc(v)}: ${lt[v].range.p10}, ${lt[v].range.p50}, ${lt[v].range.p90} weeks (${esc(lt[v].basis)})`).join("<br>");
+  h+=section("time","Lead time and delivery risk","Lead time is a range, from past orders: the bar runs P10 to P90, the black tick is P50, the red marker is what the vendor promised. Risk is the chance of being late, weighted by how many activities wait behind it.",
+   `<div class="two" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)"><div>${svg}<div class="leg">Weeks. ${basis}</div></div><div><table><tr><th>Item</th><th>Chance late</th><th class="num">Waiting</th><th>Level</th></tr>${rk}</table></div></div>`,st.delivery_risk.ranking.length);
+  // open items
+  const oi=D.open_items.map(o=>`<div class="find"><div><b>${esc(o.claim)}</b> ${o.id==="memo:approval"?'<span class="tag">your decision, below</span>':(o.needs_ack?"":'<span class="tag">vendor is out, not asked of you</span>')}</div><details><summary>sources</summary>${srcs(o.sources)}</details></div>`).join("");
+  h+=section("open","Open items for a person","What the memo could not settle itself. Approving needs each item that still concerns a vendor in the race to be acknowledged.",oi,D.open_items.length);
+  // questions
+  const vq=Object.entries(m.vendor_questions||{});
+  h+=section("questions","Questions to send back, by vendor","One question for each open finding, only for vendors still in the race.",
+   vq.length?`<div class="two">${vq.map(([v,qs])=>`<div><h3 style="font-size:24px;margin-bottom:6px">${esc(v)} <span style="color:var(--mute);font-size:16px">${qs.length}</span></h3>${qs.map(q=>`<div class="find"><div>${esc(q.question)}</div><details><summary>source</summary>${srcs(q.sources)}</details></div>`).join("")}</div>`).join("")}</div>`:"<p>No questions.</p>",vq.reduce((a,x)=>a+x[1].length,0));
+  // discovery
+  const pd=st.product_discovery,vd=st.vendor_discovery;
+  if(pd||vd){
+    let b="";
+    if(pd)b+=`<h3 style="font-size:22px;margin:4px 0 6px">Equivalent products, from supplied datasheets</h3><table><tr><th>Candidate</th><th>Status</th><th class="num">Comply</th><th class="num">Deviate</th><th class="num">Not stated</th></tr>${pd.candidates.map(c=>`<tr><td>${esc(c.candidate)}<div style="color:var(--mute);font-size:12px">${esc(c.declared_source||"")}</div></td><td><span class="tag ${c.status==="equivalent"?"good":(c.status==="falls_short"?"bad":"")}">${esc(c.status.replace("_"," "))}</span></td><td class="num">${c.complies}</td><td class="num">${c.deviates}</td><td class="num">${c.not_stated}</td></tr>`).join("")}</table>`;
+    if(vd)b+=`<h3 style="font-size:22px;margin:22px 0 6px">Other suppliers, from the supplied list (pre-qualify before inviting)</h3><table><tr><th>#</th><th>Supplier</th><th>Evidence</th><th>Source</th></tr>${vd.candidates.map(c=>`<tr><td>${c.rank}</td><td><b>${esc(c.vendor)}</b></td><td>${esc(c.evidence.join("; "))}</td><td style="color:var(--mute);font-size:13px">${esc(c.source)}</td></tr>`).join("")}</table>${vd.skipped_unsourced.length?`<p class="leg">Not ranked, no source given: ${esc(vd.skipped_unsourced.join(", "))}</p>`:""}`;
+    h+=section("discovery","Discovery from supplied records only","Nothing is searched on the web and nothing is invented. A row with no source is not ranked.",b,(pd?pd.candidates.length:0)+(vd?vd.candidates.length:0));
+  }
+  // decision
+  const need=D.open_items.filter(o=>o.needs_ack);
+  const lg=D.log.map(e=>`<div class="e"><b>#${e.seq} ${esc(e.decision)}</b> ${esc(e.vendor||"")} by ${esc(e.by)}<br><span style="color:var(--mute)">${esc(e.at)}${e.note?" | "+esc(e.note):""} | ${e.acknowledged.length} acknowledged</span><div class="h">memo ${esc(e.memo_sha256.slice(0,16))} | prev ${esc(e.prev.slice(0,12))} | hash ${esc(e.hash.slice(0,16))}</div></div>`).join("");
+  h+=section("decision","Decision","Recording a decision appends an entry to "+esc(D.log_file)+", the same hash-chained file the command line uses. No order is placed, and no tool exposed to an agent can approve.",
+   `<div class="dec"><div>
+     <label class="field"><span>Your name</span><input id="by" autocomplete="name" placeholder="who is deciding"></label>
+     <label class="field"><span>Note (optional)</span><textarea id="note" rows="2"></textarea></label>
+     <div class="field"><span>Acknowledge open items (${need.length})</span><label class="ck"><input type="checkbox" id="all"><b>Acknowledge all</b></label><div id="acks">${need.map(o=>`<label class="ck"><input type="checkbox" class="ack" value="${esc(o.id)}"><span>${esc(o.claim)}</span></label>`).join("")}</div></div>
+     <div class="btns"><button class="go" id="approve" ${m.recommended?"":"disabled"}>Approve ${esc(m.recommended||"")}</button><button class="no" id="reject">Reject the memo</button></div><div class="msg" id="msg"></div></div>
+    <div class="log"><div class="chk">${D.log_check.intact?`Log intact: ${D.log_check.entries} entr${D.log_check.entries==1?"y":"ies"}, chain verified.`:`<span style="color:var(--red)">Log broken at entry ${D.log_check.broken_at.join(", ")}.</span>`}</div>${lg||'<p class="sub">No decisions recorded yet.</p>'}</div></div>`);
+  $("#app").innerHTML=h;
+  $("#pkgmeta").textContent=D.package+" | "+(m.as_of||"");
+  $("#nav").innerHTML=[...document.querySelectorAll("#app section")].map(s=>`<a href="#${s.id}">${esc(s.dataset.title)}${s.dataset.count?`<span class="n">${s.dataset.count}</span>`:""}</a>`).join("");
+  const all=$("#all");if(all)all.onchange=()=>document.querySelectorAll(".ack").forEach(c=>c.checked=all.checked);
+  const send=async d=>{
+    const by=$("#by").value.trim(),ack=[...document.querySelectorAll(".ack:checked")].map(c=>c.value),msg=$("#msg");
+    msg.className="msg";msg.textContent="Recording...";
+    const r=await fetch("/api/decide",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({package:D.package,decision:d,by,note:$("#note").value,ack})});
+    const j=await r.json();
+    if(!r.ok){msg.className="msg err";const mi=(j.error.split("not acknowledged: ")[1]||"").split(", ").filter(Boolean).length;msg.textContent=mi?`Not recorded: ${mi} open item${mi>1?"s are":" is"} not acknowledged. Tick each one you have looked at.`:"Not recorded: "+j.error;return}
+    const keep=$("#by").value;await load(D.package,"decision");$("#by").value=keep;$("#msg").className="msg ok";$("#msg").textContent=`Recorded #${j.entry.seq}: ${j.entry.decision}. No order was placed.`;
+  };
+  $("#approve").onclick=()=>send("approve");$("#reject").onclick=()=>send("reject");
+}
+async function load(p,anchor){
+  const r=await fetch("/api/memo"+(p?"?package="+encodeURIComponent(p):""));D=await r.json();
+  if(!r.ok){$("#app").innerHTML=`<p class="msg err">${esc(D.error)}</p>`;return}
+  const sel=$("#pkg");sel.innerHTML=D.packages.map(x=>`<option ${x===D.package?"selected":""}>${esc(x)}</option>`).join("");sel.onchange=()=>load(sel.value);
+  render();if(anchor){const e=document.getElementById(anchor);e&&e.scrollIntoView()}
+}
+addEventListener("scroll",()=>{let cur="";document.querySelectorAll("#app section").forEach(s=>{if(s.getBoundingClientRect().top<140)cur=s.id});document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+cur))});
+load();
+</script></body></html>
