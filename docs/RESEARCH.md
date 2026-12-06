@@ -22,6 +22,10 @@ Track 3 asks for one agent chain: vendor prequalification, spec compliance, bid 
 | Lead time data: Open Factory, Wood Mackenzie as cited by WattAnalysis (https://open-factory.com/articles/transformer-160-weeks/, https://newsletter.wattanalysis.com/the-transformer-sets-the-date/) | Market data | Published switchgear and transformer lead time ranges | Market averages, not a check of one vendor's promise against history |
 | Practitioner threads: r/estimators (https://www.reddit.com/r/estimators/comments/1n9jlgk/how_do_you_handle_leveling_bids_subs/), r/procurement (https://www.reddit.com/r/procurement/comments/1kx0n6t/anyone_find_any_ai_actually_valuable_in/) | Reddit | Leveling is done by scope checklist in Excel, with phone calls for missing scope. Buyers say general chat AI helps with contracts but see little beyond it, and warn against putting proprietary data in hosted models | Shows the need: a checklist per scope, calls for gaps, and private hosting |
 
+## Talira catalog search (Dec 6, talira.ai, five queries)
+
+Searched bid leveling, vendor prequalification, spec compliance, lead time prediction and procurement MCP. Three returned "nothing in the catalog fits" (spec compliance, lead time, procurement MCP). Two returned one result, Northspyre (https://talira.ai/?q=bid%20leveling%20for%20construction%20subcontractor%20quotes&format=md), at fit 0.38 and 0.46: a real estate development platform that Talira lists for comparing contractor bids by past performance and for lender draw packages. Not a match for equipment bid evaluation: it covers the owner-developer side, and its listing says nothing about spec compliance, lead time or source checks. Talira says an empty result means unlisted, not nonexistent, so this adds no new competitor and does not change the gap below.
+
 ## The gap
 
 Nothing we found chains prequal, spec compliance, leveling to a common scope, a lead time check against history, delivery risk and an approval gate in one run where every value is checked against the source. The strongest open projects do one link well (bidreader: extraction proof; RLFreddy: approval gate; rfp-intelligence: cited extraction).
