@@ -111,10 +111,10 @@ See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers
                       leadtime.py, risk.py, pipeline.py, mcp_server.py, demo.py
     data/switchgear/  RFQ, 4 bids, spec, 3 datasheets, 4 evidence packs, schedule, POs, history
     data/chillers/    a second package, written after the code
-    tests/            61 tests
+    tests/            62 tests
 
 Adding your own package: copy a folder, edit `package.json`.
 
 MCP tools take documents as text, so a server never reads files, except `run_package`, which reads only inside the package folder.
 
-Team AAKAR, Army Institute of Technology.
+Team AAKAR: B Srinivas Reddy, Aman Vaibhav. Army Institute of Technology.
