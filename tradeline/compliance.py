@@ -1,4 +1,5 @@
 """Spec and submittal compliance: marks each spec requirement as complies, deviates or missing, citing both documents."""
+import math
 import re
 
 from .common import finding, report, src_line, tokens
@@ -122,7 +123,8 @@ def check_compliance(spec_doc, sheet_doc, vendor=None):
             fs.append(finding(fid, f"{r['section']} {r['attr']}: unit mismatch, spec in '{r['unit']}', datasheet in '{m[2]}'",
                               "uncertain", 0.4, [spec_src, sheet_src], "units differ or are unknown: a person checks"))
             continue
-        ok = {">=": got >= want, "<=": got <= want, "==": got == want}[r["op"]]
+        same = math.isclose(got, want, rel_tol=1e-9, abs_tol=1e-9)  # 16.1 t is 16100 kg, even though 16.1 * 1000 is not exact
+        ok = {">=": got >= want or same, "<=": got <= want or same, "==": same}[r["op"]]
         st = "complies" if ok else "deviates"
         counts[st] += 1
         word = {">=": "at least", "<=": "at most", "==": "exactly"}[r["op"]]

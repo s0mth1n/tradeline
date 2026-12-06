@@ -103,6 +103,13 @@ class Compliance(unittest.TestCase):
             check_compliance(Doc("s", "nothing here"), Doc("d", "x: 1"))
 
 
+class Units(unittest.TestCase):
+    def test_converted_units_do_not_fail_on_float_rounding(self):
+        spec = Doc("s", "1.1 Shipping mass shall be exactly 16100 kg.\n1.2 Rated current shall be at most 4400 A.")
+        r = check_compliance(spec, Doc("d", "Shipping mass: 16.1 t\nRated current: 4.4 kA"))
+        self.assertEqual(r["counts"]["complies"], 2)
+
+
 class Linking(unittest.TestCase):
     def test_initials_match_the_long_name(self):
         spec = Doc("s", "1.1 Coefficient of performance shall be not less than 5.6.")

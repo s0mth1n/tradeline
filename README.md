@@ -59,6 +59,10 @@ The core has no model. A model is an optional layer that only reads bids the rul
 - Optional: `Qwen2.5-1.5B-Instruct`, Q4_K_M, run locally with llama-cpp-python (`--model file.gguf` on the demo, or `TRADELINE_MODEL` for the MCP server). No network, cost 0, about 30 to 35 s per bid on 1 vCPU with no GPU. Strict bids never call it.
 - The model may only point at text. Every description, price, exclusion, condition and lead time it returns must appear in the bid document, ignoring case. Anything else is dropped and listed as a finding for a person. Numbers are parsed from the document's own words, never from the model's. A bid read by a model lowers the recommendation confidence by 0.1.
 
+### Compliance accuracy on seeded specs (`bench/eval_compliance.py`)
+
+The generator writes the truth, so the score is exact. 300 cases, 2,400 requirements, datasheets with other units (kA, t, m), thousands separators, no-space units and missing values: 100% right. With `--hard`, datasheet keys are also reworded (reordered, "X of y", hyphenated, initials): 98.3% right. All 40 misses were "missing" (sent to a person), and 0 deviations were passed as complying. Synthetic data only.
+
 ### Messy-bid benchmark (`bench/`)
 
 Seeded bids written in four layouts, with the truth known. Six bids per layout. Self-made, small, so it shows the method and says nothing about real vendors.
@@ -112,3 +116,5 @@ See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers
 Adding your own package: copy a folder, edit `package.json`.
 
 MCP tools take documents as text, so a server never reads files, except `run_package`, which reads only inside the package folder.
+
+Team AAKAR, Army Institute of Technology.
