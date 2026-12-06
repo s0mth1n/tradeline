@@ -6,6 +6,7 @@ from .common import finding, median, money, parse_date, report, src_line, tokens
 
 SCOPE = re.compile(r"^\s*(S\d+)[.)]\s+(.+?)\s*$")
 ITEM = re.compile(r"^\s*(\d+)[.)]\s+(.*?)[\s.]*\s((?:Rs\.?|INR|USD|\$|EUR)\s?[\d,]+(?:\.\d+)?)\s*$")
+QTY_PRICE = re.compile(r"(\d[\d,]*)\s*[x\u00d7]\s*((?:Rs\.?|INR|USD|\$|EUR)\s?[\d,]+(?:\.\d+)?)", re.I)
 COVER, AMBIG, EXCL = 0.6, 0.1, 0.5
 CONDITION_WORDS = ("subject to", "escalation", "adjust", "unless", "provided that", "excluding")
 
@@ -22,7 +23,8 @@ def parse_rfq(doc):
 
 
 def parse_bid(doc):
-    bid = {"items": [], "exclusions": [], "conditions": [], "lead_weeks": None, "validity_days": None, "lead_line": None}
+    bid = {"items": [], "exclusions": [], "conditions": [], "lead_weeks": None, "validity_days": None, "lead_line": None,
+           "stated_total": None}
     section = None
     for lt in doc.lines:
         t = lt[2].strip()
@@ -40,7 +42,13 @@ def parse_bid(doc):
             m = ITEM.match(t)
             if m:
                 cur, val = money(m[3])
-                bid["items"].append({"no": m[1], "text": m[2], "tok": tokens(m[2]), "cur": cur, "price": val, "line": lt})
+                it = {"no": m[1], "text": m[2], "tok": tokens(m[2]), "cur": cur, "price": val, "line": lt}
+                q = QTY_PRICE.search(m[2])
+                if q:
+                    it["qty_x_unit"] = (float(q[1].replace(",", "")), money(q[2])[1])
+                bid["items"].append(it)
+            elif low.startswith("total") and money(t):
+                bid["stated_total"] = (money(t)[1], lt)
         elif section in ("exclusions", "conditions") and t.startswith("-"):
             body = t.lstrip("- ").strip()
             bid[section].append({"text": body, "tok": tokens(body), "line": lt})
@@ -144,6 +152,17 @@ def level_bids(rfq_doc, bid_docs, eligibility=None, as_of=None, llm=None):
                 findings.append(finding(f"level:{v}:{s['id']}:included", f"{v}: {s['id']} is stated as included at zero price",
                                         "included", 0.8, [src_line(doc, item["line"])],
                                         "a zero price needs a person to confirm the scope really is included"))
+        for it in b["items"]:
+            if "qty_x_unit" in it and abs(it["qty_x_unit"][0] * it["qty_x_unit"][1] - it["price"]) > 0.5:
+                findings.append(finding(f"level:{v}:arithmetic:{it['no']}",
+                                        f"{v}: line {it['no']} says {it['qty_x_unit'][0]:g} x {it['qty_x_unit'][1]:,.0f} = {it['qty_x_unit'][0] * it['qty_x_unit'][1]:,.0f}, "
+                                        f"but the line price is {it['price']:,.0f}", "arithmetic", 0.95, [src_line(doc, it["line"])],
+                                        "the line does not add up: a person asks the vendor which number is right"))
+        st = b.get("stated_total")
+        if st and abs(st[0] - quoted) > 0.5:
+            findings.append(finding(f"level:{v}:total_mismatch", f"{v}: the bid states a total of {st[0]:,.0f}, but its priced lines add up to {quoted:,.0f}",
+                                    "arithmetic", 0.95, [src_line(doc, st[1])],
+                                    "the stated total does not match the lines: a person asks the vendor which is right"))
         if b["via"] != "rules":
             findings.append(finding(f"level:{v}:model_read", f"{v}: the bid layout was not recognized by the rules; read by {b['via']}. "
                                     f"{len(b['items'])} priced lines found, each checked against the text", "model_read", 0.75,

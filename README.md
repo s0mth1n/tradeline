@@ -81,6 +81,14 @@ Leave one out over 72 synthetic past orders: 72% fell inside the predicted P10 t
 - Abbreviations are linked only by initials (COP to "Coefficient of performance", when exactly one datasheet key matches). Other abbreviations still go to a person as missing.
 - Imputing a missing price by the median is a simple rule. It is flagged, and it lowers confidence, but it is not market pricing.
 
+## Taken from existing work
+
+After reading what exists (docs/RESEARCH.md), three ideas were built in our own code. Nothing was copied, and none of the projects was run.
+
+- **Arithmetic checks** (idea from bidreader's quantity x price check). A bid that states "6 x Rs 210,000" next to a different line price, or a total that does not equal its lines, is flagged with the line as source. It does not change the ranking, it goes to a person.
+- **Questions back to the vendor** (practitioners on r/estimators level with a scope sheet and phone the vendor about gaps). The memo lists one question per open, vendor-specific finding, for vendors still in the race, with the finding's own sources. Wording is a fixed prefix plus the claim.
+- **Decision log** (RLFreddy's approval record). `python -m tradeline.decide PACKAGE approve|reject --by NAME [--ack ITEM...]` appends a hash-chained entry that carries a digest of the exact memo. Approving needs each open item for a vendor still in the race to be named. It places no order, and the MCP server has no tool for it, so an agent cannot approve. `... verify` checks the chain.
+
 ## Existing work, and where this fits
 
 See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers, and the gap this entry targets.
@@ -91,7 +99,7 @@ See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers
                       leadtime.py, risk.py, pipeline.py, mcp_server.py, demo.py
     data/switchgear/  RFQ, 4 bids, spec, 3 datasheets, 4 evidence packs, schedule, POs, history
     data/chillers/    a second package, written after the code
-    tests/            45 tests
+    tests/            53 tests
 
 Adding your own package: copy a folder, edit `package.json`.
 

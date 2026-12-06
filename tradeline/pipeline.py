@@ -8,6 +8,7 @@ from .compliance import check_compliance
 from .leadtime import predict_lead_time, read_history
 from .leveling import level_bids
 from .prequal import prequalify
+from .questions import vendor_questions
 from .risk import assess_risk
 
 
@@ -111,6 +112,7 @@ def run_package(path, llm=None):
     handoffs = sorted({fid for r in allr for fid in r["handoff"]["finding_ids"]} | {f["id"] for f in memo if f["handoff"]["needed"]})
     mem = report("award_memo", f"{m['name']}: " + (f"recommend {rec}" if rec else "no recommendation") + f"; {len(handoffs)} items for a person",
                  memo, recommended=rec, ineligible=out_ineligible, handoff_ids=handoffs, steps=steps, as_of=str(as_of))
+    mem["vendor_questions"] = vendor_questions(mem)
     mem["grounding"] = verify_grounding(mem, docs)
     mem["models_used"] = [{"name": llm.name, "role": "reads bids in unknown layouts; output checked against the text"}] if llm else []
     return mem
@@ -130,6 +132,13 @@ def render_text(mem):
     L.append("")
     for f in mem["findings"]:
         L.append(f"[{f['status']}] {f['claim']}")
+    if mem.get("vendor_questions"):
+        L.append("")
+        L.append("Questions to send back, by vendor:")
+        for v, qs in mem["vendor_questions"].items():
+            L.append(f"  {v}: {len(qs)}")
+            for q in qs[:3]:
+                L.append(f"    - {q['question'][:150]}")
     L.append("")
     L.append("Delivery risk, highest first:")
     for r in mem["steps"]["delivery_risk"]["ranking"]:

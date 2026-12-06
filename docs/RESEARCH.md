@@ -37,6 +37,21 @@ Nothing we found chains prequal, spec compliance, leveling to a common scope, a 
 - Private by default: the core needs no model, and the optional model runs locally (the r/procurement privacy comment).
 - The one chain across five checks, with the open items handed to a person.
 
+## Ideas considered, and what was built
+
+| Idea | From | Built? |
+|---|---|---|
+| Check qty x unit price and stated totals | bidreader's arithmetic check (its README) | Yes, our own rule, flagged to a person |
+| Cite page and exact text for every value | bidreader, rfp-intelligence | Already built before the research (180 of 180 sources verified) |
+| Code decides, the model only reads and its output is checked against the file | RLFreddy, bidreader | Already the design, now also covers the local model |
+| Person approves, with a durable record | RLFreddy (immutable approval) | Yes: hash-chained decision log, CLI only, approve needs open items acknowledged |
+| Scope gaps and exclusions surfaced | Procore, Boon, BidLevel pages | Already built (imputed, gap, excluded findings) |
+| Phone the vendor about each gap | r/estimators threads | Yes: questions per vendor, with sources |
+| Plug numbers for missing scope | r/estimators | Already built (median of other bids, marked imputed) |
+| Apply addenda to the base documents | rfp-intelligence | Not built. A later step |
+| Free-model friendly, runs locally | bidreader, r/procurement privacy comment | Yes (optional local model) |
+| Vendor discovery and outreach | Devpost entries, Procore network | Not built on purpose: the brief penalizes invented vendors |
+
 ## Honest limits
 
 We did not run the competitors, and our numbers come from self-made data. Commercial tools may do more than their pages say, and they have real customers and real vendor data, which we do not.

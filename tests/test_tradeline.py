@@ -290,6 +290,86 @@ class Suite(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), "Apex Power Systems 0")
 
 
+class Arithmetic(unittest.TestCase):
+    RFQ = Doc("rfq", "S1. Widget assembly\nS2. Gadget fitting")
+
+    def lv(self, bid):
+        return level_bids(self.RFQ, {"x": Doc("b", bid)})
+
+    def test_total_that_does_not_add_up_is_flagged(self):
+        r = self.lv("Line items:\n1. Widget assembly Rs 1,000\n2. Gadget fitting Rs 500\nTotal: Rs 1,800\nLead time: 4 weeks")
+        f = [x for x in r["findings"] if x["id"].endswith("total_mismatch")]
+        self.assertEqual(len(f), 1)
+        self.assertTrue(f[0]["handoff"]["needed"])
+        self.assertEqual(f[0]["sources"][0]["excerpt"], "Total: Rs 1,800")
+
+    def test_matching_total_is_quiet(self):
+        r = self.lv("Line items:\n1. Widget assembly Rs 1,000\n2. Gadget fitting Rs 500\nTotal: Rs 1,500\nLead time: 4 weeks")
+        self.assertFalse([x for x in r["findings"] if x["status"] == "arithmetic"])
+
+    def test_quantity_times_unit_price(self):
+        r = self.lv("Line items:\n1. Widget assembly, 6 x Rs 210,000 .... Rs 1,270,000\n2. Gadget fitting Rs 500\nLead time: 4 weeks")
+        self.assertEqual(len([x for x in r["findings"] if x["status"] == "arithmetic"]), 1)
+        r = self.lv("Line items:\n1. Widget assembly, 6 x Rs 210,000 .... Rs 1,260,000\n2. Gadget fitting Rs 500\nLead time: 4 weeks")
+        self.assertFalse([x for x in r["findings"] if x["status"] == "arithmetic"])
+
+
+class VendorQuestions(unittest.TestCase):
+    def test_questions_carry_sources_and_skip_vendors_out_of_the_race(self):
+        mem = run_package(SG)
+        q = mem["vendor_questions"]
+        self.assertIn("Apex Power Systems", q)
+        self.assertNotIn("Cobalt Electric", q)
+        self.assertNotIn("Delta Gear Works", q)
+        for v, qs in q.items():
+            for x in qs:
+                self.assertTrue(x["sources"] or x["finding_id"].startswith("memo:"))
+        ids = {f["id"] for r in mem["steps"]["compliance"].values() for f in r["findings"]}
+        self.assertTrue(any(x["finding_id"] in ids for x in q["Apex Power Systems"]))
+
+
+class DecisionLog(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.log = os.path.join(self.d, "decisions.jsonl")
+        self.mem = run_package(SG)
+        self.open = [i for i in self.mem["handoff_ids"] if i != "memo:approval" and not any(v in i for v in self.mem["ineligible"])]
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def test_approve_needs_every_open_item_acknowledged(self):
+        from tradeline.decide import record
+        with self.assertRaises(ValueError):
+            record(self.log, self.mem, "approve", "A Person", ack=self.open[:-1])
+        self.assertFalse(os.path.exists(self.log))
+        e = record(self.log, self.mem, "approve", "A Person", ack=self.open)
+        self.assertEqual(e["vendor"], "Apex Power Systems")
+        self.assertFalse(e["places_order"])
+
+    def test_a_name_is_required(self):
+        from tradeline.decide import record
+        with self.assertRaises(ValueError):
+            record(self.log, self.mem, "reject", "  ")
+
+    def test_chain_detects_edits(self):
+        from tradeline.decide import record, verify_log
+        record(self.log, self.mem, "reject", "A Person", note="too many open items")
+        record(self.log, self.mem, "approve", "A Person", ack=self.open)
+        self.assertTrue(verify_log(self.log)["intact"])
+        lines = open(self.log).read().splitlines()
+        lines[0] = lines[0].replace("reject", "approve")
+        open(self.log, "w").write("\n".join(lines) + "\n")
+        self.assertFalse(verify_log(self.log)["intact"])
+        with self.assertRaises(ValueError):
+            record(self.log, self.mem, "reject", "A Person")
+
+    def test_mcp_cannot_approve(self):
+        names = list(mcp_server.TOOLS)
+        self.assertEqual(len(names), 7)
+        self.assertFalse([n for n in names if "approve" in n or "record" in n])
+
+
 class StubModel:
     """Stands in for the local model so the tests need no download. It returns what we tell it to."""
     name = "stub"
