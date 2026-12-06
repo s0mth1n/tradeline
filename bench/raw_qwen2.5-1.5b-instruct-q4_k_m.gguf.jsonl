@@ -13,3 +13,6 @@
 {"model": "qwen2.5-1.5b-instruct-q4_k_m.gguf", "layout": "letter", "seed": 100, "secs": 35.15, "via": "model", "right": 6, "wrong": 0, "truth": 6, "ex_found": 0, "ex_truth": 0, "lead_ok": true, "rejected": 0}
 {"model": "qwen2.5-1.5b-instruct-q4_k_m.gguf", "layout": "letter", "seed": 101, "secs": 34.16, "via": "model", "right": 3, "wrong": 0, "truth": 6, "ex_found": 0, "ex_truth": 0, "lead_ok": true, "rejected": 3}
 {"model": "qwen2.5-1.5b-instruct-q4_k_m.gguf", "layout": "letter", "seed": 102, "secs": 33.21, "via": "model", "right": 6, "wrong": 0, "truth": 6, "ex_found": 0, "ex_truth": 0, "lead_ok": true, "rejected": 0}
+{"model": "qwen2.5-1.5b-instruct-q4_k_m.gguf", "layout": "letter", "seed": 103, "secs": 29.94, "via": "model", "right": 4, "wrong": 0, "truth": 4, "ex_found": 2, "ex_truth": 2, "lead_ok": true, "rejected": 0}
+{"model": "qwen2.5-1.5b-instruct-q4_k_m.gguf", "layout": "letter", "seed": 104, "secs": 27.46, "via": "model", "right": 4, "wrong": 0, "truth": 4, "ex_found": 2, "ex_truth": 2, "lead_ok": true, "rejected": 0}
+{"model": "qwen2.5-1.5b-instruct-q4_k_m.gguf", "layout": "letter", "seed": 105, "secs": 30.85, "via": "model", "right": 5, "wrong": 0, "truth": 5, "ex_found": 1, "ex_truth": 1, "lead_ok": true, "rejected": 0}

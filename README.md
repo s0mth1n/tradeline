@@ -49,10 +49,26 @@ A Report adds the lowest confidence among its findings and the list of findings 
 
 ## Models, cost, speed
 
-- Models: none. The core is rules and statistics, so there is nothing to host or pay for.
-- Cost per run: 0.
-- Response time: about 5 ms for a full package (4 bidders) on one CPU core, measured over 20 runs.
-- Private deployment: the tests run the pipeline with the network call functions disabled, and it finishes with zero model calls. Local open-weight models would only be needed to read messy scans or free text, which this version does not do.
+The core has no model. A model is an optional layer that only reads bids the rules cannot read.
+
+- Default: no model, cost 0, about 5 ms for a full package (4 bidders) on one CPU core, measured over 20 runs.
+- Optional: `Qwen2.5-1.5B-Instruct`, Q4_K_M, run locally with llama-cpp-python (`--model file.gguf` on the demo, or `TRADELINE_MODEL` for the MCP server). No network, cost 0, about 30 to 35 s per bid on 1 vCPU with no GPU. Strict bids never call it.
+- The model may only point at text. Every description, price, exclusion, condition and lead time it returns must appear in the bid document, ignoring case. Anything else is dropped and listed as a finding for a person. Numbers are parsed from the document's own words, never from the model's. A bid read by a model lowers the recommendation confidence by 0.1.
+
+### Messy-bid benchmark (`bench/`)
+
+Seeded bids written in four layouts, with the truth known. Six bids per layout. Self-made, small, so it shows the method and says nothing about real vendors.
+
+| Reader | Layout | Item recall | Wrong or invented items | Exclusions found | Lead time right | Per bid |
+|---|---|---|---|---|---|---|
+| Rules only | strict | 100% | 0 | 5/5 | 6/6 | 0 s |
+| Rules only | pipe, prose, letter | 0% | 0 | 0/5 | 0/6 | 0 s |
+| Qwen2.5-1.5B + guard | pipe | 100% | 0 | 5/5 | 5/6 | 34 s |
+| Qwen2.5-1.5B + guard | prose | 100% | 0 | 5/5 | 4/6 | 34 s |
+| Qwen2.5-1.5B + guard | letter | 90% | 0 | 5/5 | 6/6 | 32 s |
+| Qwen2.5-0.5B + guard | letter | 42% | 0 | 0/5 | 5/6 | 19 s |
+
+The guard held in every run: no invented item got through, including from the 0.5B model, whose 19 bad outputs were dropped. A model that cannot read a bid costs recall, never correctness. Re-run with `python bench/run.py summary`.
 
 ## Lead time backtest, honestly
 
@@ -61,9 +77,13 @@ Leave one out over 72 synthetic past orders: 72% fell inside the predicted P10 t
 ## What is not built
 
 - **Product discovery and vendor discovery.** They need live web search, and the brief penalizes invented vendors and products. A weak version would invent things, so it is left out.
-- Reading scanned PDFs or images. Inputs are text with `--- page N ---` markers.
-- Abbreviations are not expanded. A datasheet that says "COP" where the spec says "Coefficient of performance" shows up as missing and goes to a person (this happens in the chiller package).
+- Reading scanned PDFs or images (the local model reads text only). Inputs are text with `--- page N ---` markers.
+- Abbreviations are linked only by initials (COP to "Coefficient of performance", when exactly one datasheet key matches). Other abbreviations still go to a person as missing.
 - Imputing a missing price by the median is a simple rule. It is flagged, and it lowers confidence, but it is not market pricing.
+
+## Existing work, and where this fits
+
+See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers, and the gap this entry targets.
 
 ## Layout
 
