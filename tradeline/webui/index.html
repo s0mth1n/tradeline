@@ -72,24 +72,24 @@ function render(){
   h+=`<section id="award" data-title="Recommendation"><div class="sub" style="margin:0">${esc(m.summary.split(":")[0])}${m.synthetic_data?'<span class="badge">synthetic data</span>':''}</div>`+
    (m.recommended?`<h1 class="rec">Recommended: <b>${esc(m.recommended)}</b></h1>`:`<h1 class="rec">No vendor recommended</h1>`)+
    `<div class="facts">${rec?`<div><span>Leveled price (${esc(cur)})</span><b>${fmt(rec.leveled_total)}</b></div><div><span>Promised lead time</span><b>${wk(rec.lead_weeks)}</b></div>`:""}
-    <div><span>Open items for a person</span><b>${D.open_items.length}</b></div>
+    <div><span>Open items to review</span><b>${D.open_items.length}</b></div>
     <div><span>Sources checked word for word</span><b>${m.grounding.sources_checked} of ${m.grounding.sources_checked+m.grounding.failures.length}</b></div>
     <div><span>Model used</span><b>${m.models_used.length?esc(m.models_used.map(x=>x.name).join(", ")):"none"}</b></div></div>
-    <div class="hold"><b>This memo recommends. It does not order.</b> A purchase order needs a person's approval. <a href="#decision">Go to the decision.</a></div></section>`;
+    <div class="hold"><b>This memo recommends. It does not order.</b> A purchase order needs your approval. <a href="#decision">Go to the decision.</a></div></section>`;
   // bids
   let rows=bids.map(b=>{
     const lf=(st.bid_leveling.findings||[]).filter(f=>f.id.includes(":"+b.vendor+":")||f.id.includes(b.vendor));
     const det=lf.length?`<details><summary>${lf.length} adjustment${lf.length>1?"s":""} and sources</summary>${finds(lf)}</details>`:"";
     const tag=b.eligible?(b.rank==1?`<span class="tag good">#1 recommended</span>`:`<span class="tag">#${b.rank||"-"}</span>`):`<span class="tag bad">out</span>`;
     return `<tr class="${b.eligible?"":"out"}"><td>${tag}</td><td class="v"><b>${esc(b.vendor)}</b>${det}</td><td class="num">${fmt(b.quoted_total)}</td><td class="num">${b.imputed_total?"+ "+fmt(b.imputed_total):"-"}</td><td class="num"><b>${fmt(b.leveled_total)}</b></td><td class="num">${wk(b.lead_weeks)}</td></tr>`}).join("");
-  h+=section("bids","Bids on the same scope","Quoted price, plus the scope a bidder left out priced at the median of the others, gives the leveled price. Open an adjustment to see the lines it came from.",
+  h+=section("bids","Bids on the same scope","Quoted price, plus whatever a bidder left out, priced at the median of the other bids. Open an adjustment to see the lines it came from.",
    `<table><tr><th></th><th>Vendor</th><th class="num">Quoted (${esc(cur)})</th><th class="num">Added scope</th><th class="num">Leveled</th><th class="num">Lead</th></tr>${rows}</table>`,bids.length);
   // out
   const outs=Object.entries(m.ineligible);
   const outHtml=outs.length?outs.map(([v,why])=>{
     const fs=[...(st.prequalification[v]?.findings||[]),...((st.compliance||{})[v]?.findings||[])].filter(f=>!["pass","complies"].includes(f.status));
     return `<div class="q"><b>${esc(v)}</b>${esc(why.length>260?why.slice(0,257)+"...":why)}<details><summary>${fs.length} finding${fs.length!=1?"s":""} with source lines</summary>${finds(fs)}</details></div>`}).join(""):"<p>Nobody was excluded.</p>";
-  h+=section("out","Out of the race, with the reason","Each exclusion is a rule that failed, with the line of the document it was read from. Missing information is reported as missing, never filled in.",outHtml,outs.length);
+  h+=section("out","Who is out, and why","Each exclusion is a rule that failed, with the line of the document it was read from. Missing information is shown as missing, not filled in.",outHtml,outs.length);
   // lead/risk
   const lt=st.lead_time;const vs=Object.keys(lt).filter(v=>lt[v].range);
   const mx=Math.max(10,...vs.map(v=>lt[v].range.p90),...bids.map(b=>b.lead_weeks||0))*1.08;
@@ -102,14 +102,14 @@ function render(){
   svg+="</svg>";
   const rk=st.delivery_risk.ranking.map(r=>`<tr><td>${esc(r.item)}<div class="where" style="color:var(--mute);font-size:12px">${esc(r.vendor)}, needed ${esc(r.needed_on_site)}</div></td><td><span class="bar ${r.level==="high"?"hi":""}"><i style="width:${Math.round(r.p_late*100)}%"></i></span>${Math.round(r.p_late*100)}%</td><td class="num">${r.downstream_activities}</td><td><span class="tag ${r.level==="high"?"bad":""}">${esc(r.level)}</span></td></tr>`).join("");
   const basis=vs.map(v=>`${esc(v)}: ${lt[v].range.p10}, ${lt[v].range.p50}, ${lt[v].range.p90} weeks (${esc(lt[v].basis)})`).join("<br>");
-  h+=section("time","Lead time and delivery risk","Lead time is a range, from past orders: the bar runs P10 to P90, the black tick is P50, the red marker is what the vendor promised. Risk is the chance of being late, weighted by how many activities wait behind it.",
+  h+=section("time","Lead time and delivery risk","Lead time is a range from past orders: the bar runs P10 to P90, the black tick is P50, the red marker is what the vendor promised. Risk is the chance each item is late; items with more work waiting on them rank higher.",
    `<div class="two" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)"><div>${svg}<div class="leg">Weeks. ${basis}</div></div><div><table><tr><th>Item</th><th>Chance late</th><th class="num">Waiting</th><th>Level</th></tr>${rk}</table></div></div>`,st.delivery_risk.ranking.length);
   // open items
-  const oi=D.open_items.map(o=>`<div class="find"><div><b>${esc(o.claim)}</b> ${o.id==="memo:approval"?'<span class="tag">your decision, below</span>':(o.needs_ack?"":'<span class="tag">vendor is out, not asked of you</span>')}</div><details><summary>sources</summary>${srcs(o.sources)}</details></div>`).join("");
-  h+=section("open","Open items for a person","What the memo could not settle itself. Approving needs each item that still concerns a vendor in the race to be acknowledged.",oi,D.open_items.length);
+  const oi=D.open_items.map(o=>`<div class="find"><div><b>${esc(o.claim)}</b> ${o.id==="memo:approval"?'<span class="tag">your decision, below</span>':(o.needs_ack?"":'<span class="tag">vendor is out, nothing to review</span>')}</div><details><summary>sources</summary>${srcs(o.sources)}</details></div>`).join("");
+  h+=section("open","Open items to review","What the memo could not settle on its own. To approve, tick each item that still concerns a vendor in the race.",oi,D.open_items.length);
   // questions
   const vq=Object.entries(m.vendor_questions||{});
-  h+=section("questions","Questions to send back, by vendor","One question for each open finding, only for vendors still in the race.",
+  h+=section("questions","Questions to send back to vendors","One question for each open finding, only for vendors still in the race.",
    vq.length?`<div class="two">${vq.map(([v,qs])=>`<div><h3 style="font-size:24px;margin-bottom:6px">${esc(v)} <span style="color:var(--mute);font-size:16px">${qs.length}</span></h3>${qs.map(q=>`<div class="find"><div>${esc(q.question)}</div><details><summary>source</summary>${srcs(q.sources)}</details></div>`).join("")}</div>`).join("")}</div>`:"<p>No questions.</p>",vq.reduce((a,x)=>a+x[1].length,0));
   // discovery
   const pd=st.product_discovery,vd=st.vendor_discovery;
@@ -117,16 +117,16 @@ function render(){
     let b="";
     if(pd)b+=`<h3 style="font-size:22px;margin:4px 0 6px">Equivalent products, from supplied datasheets</h3><table><tr><th>Candidate</th><th>Status</th><th class="num">Comply</th><th class="num">Deviate</th><th class="num">Not stated</th></tr>${pd.candidates.map(c=>`<tr><td>${esc(c.candidate)}<div style="color:var(--mute);font-size:12px">${esc(c.declared_source||"")}</div></td><td><span class="tag ${c.status==="equivalent"?"good":(c.status==="falls_short"?"bad":"")}">${esc(c.status.replace("_"," "))}</span></td><td class="num">${c.complies}</td><td class="num">${c.deviates}</td><td class="num">${c.not_stated}</td></tr>`).join("")}</table>`;
     if(vd)b+=`<h3 style="font-size:22px;margin:22px 0 6px">Other suppliers, from the supplied list (pre-qualify before inviting)</h3><table><tr><th>#</th><th>Supplier</th><th>Evidence</th><th>Source</th></tr>${vd.candidates.map(c=>`<tr><td>${c.rank}</td><td><b>${esc(c.vendor)}</b></td><td>${esc(c.evidence.join("; "))}</td><td style="color:var(--mute);font-size:13px">${esc(c.source)}</td></tr>`).join("")}</table>${vd.skipped_unsourced.length?`<p class="leg">Not ranked, no source given: ${esc(vd.skipped_unsourced.join(", "))}</p>`:""}`;
-    h+=section("discovery","Discovery from supplied records only","Nothing is searched on the web and nothing is invented. A row with no source is not ranked.",b,(pd?pd.candidates.length:0)+(vd?vd.candidates.length:0));
+    h+=section("discovery","Discovery from supplied records only","Only the datasheets and supplier lists you supply. No web search. A row with no source is not ranked.",b,(pd?pd.candidates.length:0)+(vd?vd.candidates.length:0));
   }
   // decision
   const need=D.open_items.filter(o=>o.needs_ack);
-  const lg=D.log.map(e=>`<div class="e"><b>#${e.seq} ${esc(e.decision)}</b> ${esc(e.vendor||"")} by ${esc(e.by)}<br><span style="color:var(--mute)">${esc(e.at)}${e.note?" | "+esc(e.note):""} | ${e.acknowledged.length} acknowledged</span><div class="h">memo ${esc(e.memo_sha256.slice(0,16))} | prev ${esc(e.prev.slice(0,12))} | hash ${esc(e.hash.slice(0,16))}</div></div>`).join("");
-  h+=section("decision","Decision","Recording a decision appends an entry to "+esc(D.log_file)+", the same hash-chained file the command line uses. No order is placed, and no tool exposed to an agent can approve.",
+  const lg=D.log.map(e=>`<div class="e"><b>#${e.seq} ${esc(e.decision)}</b> ${esc(e.vendor||"")} by ${esc(e.by)}<br><span style="color:var(--mute)">${esc(e.at)}${e.note?" | "+esc(e.note):""} | ${e.acknowledged.length} ticked</span><div class="h">memo ${esc(e.memo_sha256.slice(0,16))} | prev ${esc(e.prev.slice(0,12))} | hash ${esc(e.hash.slice(0,16))}</div></div>`).join("");
+  h+=section("decision","Decision","Recording a decision adds an entry to "+esc(D.log_file)+", the same hash-chained file the command line uses. No order is placed. Only a person can approve.",
    `<div class="dec"><div>
      <label class="field"><span>Your name</span><input id="by" autocomplete="name" placeholder="who is deciding"></label>
      <label class="field"><span>Note (optional)</span><textarea id="note" rows="2"></textarea></label>
-     <div class="field"><span>Acknowledge open items (${need.length})</span><label class="ck"><input type="checkbox" id="all"><b>Acknowledge all</b></label><div id="acks">${need.map(o=>`<label class="ck"><input type="checkbox" class="ack" value="${esc(o.id)}"><span>${esc(o.claim)}</span></label>`).join("")}</div></div>
+     <div class="field"><span>Open items to tick (${need.length})</span><label class="ck"><input type="checkbox" id="all"><b>Tick all</b></label><div id="acks">${need.map(o=>`<label class="ck"><input type="checkbox" class="ack" value="${esc(o.id)}"><span>${esc(o.claim)}</span></label>`).join("")}</div></div>
      <div class="btns"><button class="go" id="approve" ${m.recommended?"":"disabled"}>Approve ${esc(m.recommended||"")}</button><button class="no" id="reject">Reject the memo</button></div><div class="msg" id="msg"></div></div>
     <div class="log"><div class="chk">${D.log_check.intact?`Log intact: ${D.log_check.entries} entr${D.log_check.entries==1?"y":"ies"}, chain verified.`:`<span style="color:var(--red)">Log broken at entry ${D.log_check.broken_at.join(", ")}.</span>`}</div>${lg||'<p class="sub">No decisions recorded yet.</p>'}</div></div>`);
   $("#app").innerHTML=h;
@@ -138,7 +138,7 @@ function render(){
     msg.className="msg";msg.textContent="Recording...";
     const r=await fetch("/api/decide",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({package:D.package,decision:d,by,note:$("#note").value,ack})});
     const j=await r.json();
-    if(!r.ok){msg.className="msg err";const mi=(j.error.split("not acknowledged: ")[1]||"").split(", ").filter(Boolean).length;msg.textContent=mi?`Not recorded: ${mi} open item${mi>1?"s are":" is"} not acknowledged. Tick each one you have looked at.`:"Not recorded: "+j.error;return}
+    if(!r.ok){msg.className="msg err";const mi=(j.error.split("not acknowledged: ")[1]||"").split(", ").filter(Boolean).length;msg.textContent=mi?`Not recorded: ${mi} open item${mi>1?"s are":" is"} not ticked. Tick each one you have read.`:"Not recorded: "+j.error;return}
     const keep=$("#by").value;await load(D.package,"decision");$("#by").value=keep;$("#msg").className="msg ok";$("#msg").textContent=`Recorded #${j.entry.seq}: ${j.entry.decision}. No order was placed.`;
   };
   $("#approve").onclick=()=>send("approve");$("#reject").onclick=()=>send("reject");
