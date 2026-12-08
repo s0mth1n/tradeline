@@ -1,5 +1,5 @@
-"""MCP server (stdio, JSON-RPC 2.0). Every tool takes structured input and returns the shared Report format.
-Documents are passed as text, so the server never reads files except through run_package, which stays inside one folder."""
+"""MCP server over stdio (JSON-RPC 2.0). Every tool takes structured input and returns the shared Report format.
+Documents come in as text; the only file reads are in run_package, which stays inside one folder."""
 import json
 import os
 import sys
@@ -87,24 +87,24 @@ def t_verify(p):
 
 
 TOOLS = {
-    "level_bids": ("Level bids on one scope, price gaps from other bids, rank, with sources and confidence.", t_level,
+    "level_bids": ("Line bids up on the same scope, price what each one left out from the other bids, and rank them, with sources and a confidence.", t_level,
                    {"required": ["rfq", "bids"], "properties": {"rfq": STR, "bids": DOCS, "eligibility": {"type": "object"}, "as_of": STR}}),
-    "check_compliance": ("Check a datasheet against numbered 'shall' spec lines: complies, deviates, missing or uncertain.", t_comply,
+    "check_compliance": ("Check a datasheet against the spec's numbered 'shall' lines: complies, deviates, missing or uncertain, citing both documents.", t_comply,
                          {"required": ["spec", "datasheet"], "properties": {"spec": STR, "datasheet": STR, "vendor": STR}}),
-    "prequalify_vendor": ("Pass, flag or fail scorecard from vendor evidence and a criteria object.", t_prequal,
+    "prequalify_vendor": ("Pass, flag or fail each pre-qualification criterion from the vendor's evidence, with the line it came from.", t_prequal,
                           {"required": ["vendor", "evidence", "criteria"], "properties": {"vendor": STR, "evidence": STR, "criteria": {"type": "object"}}}),
-    "predict_lead_time": ("P10, P50, P90 lead time in weeks from order history CSV; hands off when history is thin.", t_lead,
+    "predict_lead_time": ("P10, P50 and P90 lead time in weeks from past orders, plus a check of a promised date. Goes to a person when history is thin.", t_lead,
                           {"required": ["history_csv", "category"], "properties": {"history_csv": STR, "category": STR, "vendor": STR, "promised_weeks": {"type": "number"}}}),
-    "assess_delivery_risk": ("Chance each item arrives late, ranked by downstream impact.", t_risk,
+    "assess_delivery_risk": ("Chance each item arrives late, ranked by how many activities wait on it.", t_risk,
                              {"required": ["schedule_csv", "history_csv", "performance_csv", "as_of"],
                               "properties": {"schedule_csv": STR, "pos_csv": STR, "history_csv": STR, "performance_csv": STR, "as_of": STR, "awards": {"type": "object"}}}),
-    "find_equivalents": ("Check candidate product datasheets, supplied by the caller, against a spec. Never names a product that was not supplied.", t_equiv,
+    "find_equivalents": ("Check supplied product datasheets against a spec and mark each one equivalent, possible, unsourced or falls short. It never names a product that was not supplied.", t_equiv,
                          {"required": ["spec", "catalog"], "properties": {"spec": STR, "catalog": DOCS, "exclude": {"type": "array", "items": STR}}}),
-    "discover_vendors": ("Rank candidate suppliers from a supplied list (CSV with a source column) and the caller's own history. Never names a vendor that was not supplied.",
+    "discover_vendors": ("Rank suppliers from a supplied list (CSV with a source column) and your own order history. Rows without a source are dropped, and every candidate still needs pre-qualification.",
                          t_vendors, {"required": ["suppliers_csv", "category"], "properties": {
                              "suppliers_csv": STR, "category": STR, "exclude": {"type": "array", "items": STR}, "history_csv": STR,
                              "performance_csv": STR, "region": STR, "require_certs": {"type": "array", "items": STR}}}),
-    "run_package": ("Run the whole suite on a package folder and return the award memo.", t_package,
+    "run_package": ("Run the whole suite on one package folder and return the award memo.", t_package,
                     {"required": ["path"], "properties": {"path": STR}}),
     "verify_grounding": ("Check that every source excerpt in a result appears word for word in the named document.", t_verify,
                          {"required": ["result", "documents"], "properties": {"result": {"type": "object"}, "documents": DOCS}}),
@@ -134,7 +134,7 @@ def handle(msg):
         except (ValueError, KeyError, TypeError, json.JSONDecodeError, OSError) as e:
             res = {"content": [{"type": "text", "text": f"input error: {e}"}], "isError": True}
     else:
-        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"no method {method}"}}
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"unknown method: {method}"}}
     return {"jsonrpc": "2.0", "id": mid, "result": res}
 
 
