@@ -3,11 +3,15 @@ import math
 import re
 
 from .common import finding, report, src_line, tokens
+from .extract import llm_read_requirements, lookup
 
 REQ = re.compile(r"^(\d+(?:\.\d+)+)\s+(.*?)\s+shall\s+(?:be\s+)?(.*?)\.?\s*$", re.I)
 GE = re.compile(r"^(?:not\s+less\s+than|at\s+least|a\s+minimum\s+of|minimum(?:\s+of)?|no\s+less\s+than)\s+([\d.,]+)\s*(\S*)", re.I)
 LE = re.compile(r"^(?:not\s+(?:exceed|more\s+than|greater\s+than)|at\s+most|no\s+more\s+than|a\s+maximum\s+of|maximum(?:\s+of)?)\s+([\d.,]+)\s*(\S*)", re.I)
 EQ = re.compile(r"^(?:exactly|equal\s+to)\s+([\d.,]+)\s*(\S*)", re.I)
+GE_ANY = re.compile(r"(?:not\s+less\s+than|at\s+least|a\s+minimum\s+of|minimum(?:\s+of)?|no\s+less\s+than)\s+([\d.,]+)\s*(\S*)", re.I)
+LE_ANY = re.compile(r"(?:not\s+(?:exceed|more\s+than|greater\s+than)|at\s+most|no\s+more\s+than|a\s+maximum\s+of|maximum(?:\s+of)?)\s+([\d.,]+)\s*(\S*)", re.I)
+EQ_ANY = re.compile(r"(?:exactly|equal\s+to)\s+([\d.,]+)\s*(\S*)", re.I)
 NUM = re.compile(r"^\s*(-?[\d.,]*\d)\s*([A-Za-z%]*)")
 UNITS = {"a": ("A", 1), "ka": ("A", 1000), "v": ("V", 1), "kv": ("V", 1000), "c": ("C", 1), "kg": ("kg", 1), "t": ("kg", 1000),
          "mm": ("mm", 1), "m": ("mm", 1000), "kw": ("W", 1000), "w": ("W", 1), "hz": ("Hz", 1), "kva": ("VA", 1000),
@@ -24,21 +28,56 @@ def to_base(value, unit):
     return value, u
 
 
+def _parse_pred(sec, attr, pred, lt):
+    for rx, op in ((GE, ">="), (LE, "<="), (EQ, "==")):
+        n = rx.match(pred)
+        if n:
+            return dict(section=sec, attr=attr, op=op, num=float(n[1].replace(",", "")), unit=n[2], text=pred, line=lt)
+    for rx, op in ((GE_ANY, ">="), (LE_ANY, "<="), (EQ_ANY, "==")):  # model-copied phrases often keep a leading verb
+        n = rx.search(pred)
+        if n:
+            return dict(section=sec, attr=attr, op=op, num=float(n[1].replace(",", "")), unit=n[2], text=pred, line=lt)
+    return dict(section=sec, attr=attr, op="text", num=None, unit="", text=pred, line=lt)
+
+
 def read_requirements(doc):
     out = []
     for lt in doc.lines:
         m = REQ.match(lt[2].strip())
         if not m:
             continue
-        sec, attr, pred = m[1], m[2], m[3]
-        for rx, op in ((GE, ">="), (LE, "<="), (EQ, "==")):
-            n = rx.match(pred)
-            if n:
-                out.append(dict(section=sec, attr=attr, op=op, num=float(n[1].replace(",", "")), unit=n[2], text=pred, line=lt))
-                break
-        else:
-            out.append(dict(section=sec, attr=attr, op="text", num=None, unit="", text=pred, line=lt))
+        out.append(_parse_pred(m[1], m[2], m[3], lt))
     return out
+
+
+def read_requirements_any(doc, llm=None):
+    """Strict numbered 'shall' lines first. When none parse and a model is available, the model points at the
+    requirement phrases and the same code parses them; anything the model returns that is not in the document is dropped."""
+    reqs = read_requirements(doc)
+    if reqs or llm is None:
+        return reqs, []
+    try:
+        raw, rejected = llm_read_requirements(doc, llm)
+    except ValueError:
+        return [], []
+    return [_parse_pred(r["section"], r["attr"], r["text"], r["line"]) for r in raw], rejected
+
+
+NUM_ANY = re.compile(r"-?[\d.,]*\d")
+
+
+def rows_via_model(sheet_doc, attrs, llm):
+    """Datasheet values the key: value reader could not see. The model points at where each attribute is stated;
+    the value handed to the checker is cut from that document text, starting at its first number."""
+    try:
+        found, rejected = lookup(sheet_doc, attrs, llm, "datasheet")
+    except ValueError:
+        return [], []
+    rows = []
+    for attr, (lt, text) in found.items():
+        m = NUM_ANY.search(text)
+        rows.append((attr, text[m.start():] if m else text, lt))
+    return rows, rejected
 
 
 def read_datasheet(doc):
@@ -83,12 +122,19 @@ def match_key(attr, rows):
     return scored[0], None
 
 
-def check_compliance(spec_doc, sheet_doc, vendor=None):
-    reqs = read_requirements(spec_doc)
+def check_compliance(spec_doc, sheet_doc, vendor=None, llm=None):
+    reqs, rejected = read_requirements_any(spec_doc, llm)
     if not reqs:
         raise ValueError("no requirements found: expected numbered lines containing 'shall'")
     rows, exceptions = read_datasheet(sheet_doc)
+    if not rows and llm is not None:
+        mrows, mrej = rows_via_model(sheet_doc, [r["attr"] for r in reqs], llm)
+        rows, rejected = rows + mrows, rejected + mrej
     fs, counts = [], {"complies": 0, "deviates": 0, "missing": 0, "uncertain": 0}
+    if rejected:
+        fs.append(finding(f"model:{vendor or sheet_doc.name}:rejected",
+                          "Dropped model output that was not in the documents word for word: " + "; ".join(rejected[:10]),
+                          "rejected_model_output", 0.9, [], "a person reads these items by hand"))
     for r in reqs:
         fid = f"req:{vendor or sheet_doc.name}:{r['section']}"
         spec_src = src_line(spec_doc, r["line"])

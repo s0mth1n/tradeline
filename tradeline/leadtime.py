@@ -3,6 +3,7 @@ import csv
 import io
 
 from .common import finding, median, parse_date, quantile, report, source, Doc
+from .extract import llm_read_history
 
 MIN_VENDOR = 5
 MIN_CATEGORY = 5
@@ -22,6 +23,17 @@ def read_history(text):
     return rows
 
 
+def read_history_any(text, llm=None):
+    """CSV history first. When the history is prose (a contract log, meeting notes) and a model is available,
+    the model points at the order phrases and the weeks are computed from the document's own dates."""
+    try:
+        return read_history(text)
+    except ValueError:
+        if llm is None:
+            raise
+    return llm_read_history(Doc("history", text), llm)[0]
+
+
 def pick_samples(rows, category, vendor=None):
     cat = category.strip().lower()
     cat_rows = [r for r in rows if r["category"] == cat]
@@ -34,14 +46,15 @@ def pick_samples(rows, category, vendor=None):
     return None, "too few past orders to predict"
 
 
-WIDEN = 1.3  # past samples are few, so the raw P10 and P90 are too tight. 1.3 was picked on the demo data and is disclosed in the README.
+WIDEN = 1.7  # past samples are few, so the raw P10 and P90 are too tight. Calibrated by bench/calibrate_widen.py
+             # (leave-one-out over a seeded synthetic history); the numbers and the method are disclosed in the README.
 
 
-def summarize(samples):
+def summarize(samples, widen=WIDEN):
     s = sorted(r["weeks"] for r in samples)
     m = quantile(s, 0.5)
-    return {"p10": round(max(m + (quantile(s, 0.1) - m) * WIDEN, 0.5), 1), "p50": round(m, 1),
-            "p90": round(m + (quantile(s, 0.9) - m) * WIDEN, 1), "n": len(s)}
+    return {"p10": round(max(m + (quantile(s, 0.1) - m) * widen, 0.5), 1), "p50": round(m, 1),
+            "p90": round(m + (quantile(s, 0.9) - m) * widen, 1), "n": len(s)}
 
 
 def predict_lead_time(rows, category, vendor=None, history_name="leadtime_history.csv", promised_weeks=None):
@@ -66,7 +79,7 @@ def predict_lead_time(rows, category, vendor=None, history_name="leadtime_histor
     return report("lead_time", claim, fs, range=rng, basis=basis)
 
 
-def backtest(rows):
+def backtest(rows, widen=WIDEN):
     """Leave one out: predict each past order from the rest and see whether it fell inside P10 to P90."""
     hits = n = 0
     errs = []
@@ -75,10 +88,10 @@ def backtest(rows):
         samples, _ = pick_samples(rest, r["category"], r["vendor"])
         if samples is None:
             continue
-        rng = summarize(samples)
+        rng = summarize(samples, widen)
         n += 1
         hits += rng["p10"] <= r["weeks"] <= rng["p90"]
         errs.append(abs(r["weeks"] - rng["p50"]))
     return {"orders_tested": n, "inside_p10_p90": hits, "coverage": round(hits / n, 3) if n else None,
-            "target_coverage": 0.8, "median_abs_error_weeks": round(median(errs), 2) if errs else None,
+            "target_coverage": 0.8, "widen": widen, "median_abs_error_weeks": round(median(errs), 2) if errs else None,
             "note": "synthetic history: shows the method, not real-world accuracy"}

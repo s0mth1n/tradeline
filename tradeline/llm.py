@@ -1,5 +1,13 @@
-"""Optional local open-weight model, run on this machine with llama.cpp. Nothing leaves the computer.
-Set TRADELINE_MODEL to a .gguf file (we used Qwen2.5-1.5B-Instruct, 4-bit). Without it the suite runs on rules alone."""
+"""Optional model backends. The suite runs on rules alone without one; a model only reads documents in layouts
+the rules do not know, and every word it returns is checked against the text before use.
+
+Two backends, both optional:
+  local: an open-weight model on this machine with llama.cpp (set TRADELINE_MODEL to a .gguf file;
+         we used Qwen2.5-1.5B-Instruct, 4-bit). Nothing leaves the computer. This is the private deployment.
+  nim:   NVIDIA NIM (build.nvidia.com) free tier, for testing and benchmarking (set TRADELINE_NIM_KEY and
+         optionally TRADELINE_NIM_MODEL). Documents leave the machine, so this is not the private deployment.
+
+TRADELINE_BACKEND picks one: local, nim, or auto (the default: NIM if its key is set, else local, else none)."""
 import json
 import os
 
@@ -26,9 +34,52 @@ class LocalLLM:
             raise ValueError(f"model returned invalid JSON: {e}")
 
 
-def maybe_llm():
-    """A LocalLLM if a model is configured and usable, else None."""
-    try:
-        return LocalLLM()
-    except (ValueError, ImportError):
-        return None
+class NimLLM:
+    """NVIDIA NIM chat endpoint (OpenAI-compatible). No SDK needed: plain HTTPS POST, stdlib only.
+    JSON mode only (no grammar constraint), so every caller still checks the output against the document text."""
+
+    def __init__(self, model=None, api_key=None, base_url=None, timeout=60):
+        self.name = model or os.environ.get("TRADELINE_NIM_MODEL", "meta/llama-3.1-8b-instruct")
+        self.key = api_key or os.environ.get("TRADELINE_NIM_KEY")
+        self.base = (base_url or os.environ.get("TRADELINE_NIM_BASE", "https://integrate.api.nvidia.com/v1")).rstrip("/")
+        if not self.key:
+            raise ValueError("no NIM key: set TRADELINE_NIM_KEY")
+        self.timeout = timeout
+        self.calls = 0
+
+    def json(self, system, user, schema, max_tokens=500):
+        import urllib.error
+        import urllib.request
+        sys_prompt = (system + " Answer with a single JSON object, nothing else, of exactly this shape: " + json.dumps(schema))
+        body = {"model": self.name, "temperature": 0, "max_tokens": max_tokens,
+                "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user}],
+                "response_format": {"type": "json_object"}}
+        req = urllib.request.Request(self.base + "/chat/completions", data=json.dumps(body).encode(),
+                                     headers={"Authorization": "Bearer " + self.key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                out = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            raise ValueError(f"NIM error {e.code}: {e.read()[:200].decode('utf-8', 'replace')}")
+        self.calls += 1
+        try:
+            return json.loads(out["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, json.JSONDecodeError) as e:
+            raise ValueError(f"model returned invalid JSON: {e}")
+
+
+def maybe_llm(backend=None):
+    """A usable model backend or None. TRADELINE_BACKEND=local|nim|auto (default auto)."""
+    which = (backend or os.environ.get("TRADELINE_BACKEND") or "auto").strip().lower()
+    if which == "nim" or which == "auto" and os.environ.get("TRADELINE_NIM_KEY"):
+        try:
+            return NimLLM()
+        except ValueError:
+            if which == "nim":
+                raise
+    if which in ("local", "auto"):
+        try:
+            return LocalLLM()
+        except (ValueError, ImportError):
+            return None
+    return None

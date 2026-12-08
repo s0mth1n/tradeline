@@ -542,3 +542,96 @@ class MCP(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModelReadsDocuments(unittest.TestCase):
+    """The guarded readers behind every specialist: the model points at text, code checks it word for word."""
+
+    PROSE_SPEC = Doc("spec", "Supply of widget assembly.\nThe widget shall be rated at least 100 A.\nThe enclosure shall be not more than 40 kg.")
+    PROSE_SHEET = Doc("sheet", "Maker W, model W1\nThis unit is rated 120 A for continuous duty.\nThe enclosure weighs 36 kg.")
+    REQ_OUT = {"requirements": [{"attribute": "widget rating", "predicate": "at least 100 A"},
+                                {"attribute": "enclosure weight", "predicate": "not more than 40 kg"}]}
+
+    def test_prose_spec_is_read_and_checked(self):
+        class M(StubModel):
+            def json(self, system, user, schema, max_tokens=500):
+                if "requirements" in schema["properties"]:
+                    return ModelReadsDocuments.REQ_OUT
+                if "'widget rating'" in system:
+                    return {"phrase": "rated 120 A"}
+                return {"phrase": "weighs 36 kg"}
+        r = check_compliance(self.PROSE_SPEC, self.PROSE_SHEET, llm=M(None))
+        self.assertEqual(r["counts"]["complies"], 2)
+        for f in r["findings"]:
+            if f["id"].startswith("req:"):
+                self.assertEqual(len(f["sources"]), 2)
+
+    def test_invented_requirement_is_dropped_and_handoff_raised(self):
+        bad = {"requirements": [self.REQ_OUT["requirements"][0], {"attribute": "colour", "predicate": "shall be blue"}]}
+        r = check_compliance(self.PROSE_SPEC, self.PROSE_SHEET, llm=StubModel(bad))
+        self.assertEqual(r["counts"]["complies"] + r["counts"]["deviates"] + r["counts"]["missing"], 1)
+        f = next(f for f in r["findings"] if f["status"] == "rejected_model_output")
+        self.assertTrue(f["handoff"]["needed"])
+
+    def test_strict_spec_never_calls_the_model(self):
+        class Never(StubModel):
+            def json(self, *a, **k):
+                raise AssertionError("model was called")
+        spec = Doc("s", "1.1 Rated current shall be at least 100 A.\n1.2 Weight shall be not more than 40 kg.")
+        sheet = Doc("d", "Rated current: 120 A\nWeight: 36 kg")
+        r = check_compliance(spec, sheet, llm=Never(None))
+        self.assertEqual(r["counts"]["complies"], 2)
+
+    def test_prose_evidence_prequal(self):
+        criteria = {"as_of": "2026-01-01", "criteria": [
+            {"id": "emr", "key": "EMR", "label": "Safety rate", "kind": "number", "pass_max": 1.0, "fail_above": 1.5, "pick": "latest_year"}]}
+        ev = Doc("e", "Vendor note\nOur safety record for 2025 shows an EMR of 0.82 across all sites.")
+        class M(StubModel):
+            def json(self, system, user, schema, max_tokens=500):
+                return {"phrase": "EMR of 0.82"}
+        r = prequalify("v", ev, criteria, llm=M(None))
+        f = next(f for f in r["findings"] if f["id"].endswith("emr"))
+        self.assertEqual(f["status"], "pass")
+        self.assertTrue(f["sources"])
+
+    def test_prose_history_leadtime(self):
+        from tradeline.leadtime import read_history_any
+        prose = ("Order log\nOrdered a widget from Apex on 2025-01-05, received 2025-03-02.\n"
+                 "Ordered a widget from Beta on 2025-02-01, received 2025-03-29.\n"
+                 "Ordered a widget from Apex on 2025-04-10, received 2025-06-05.\n"
+                 "Ordered a widget from Beta on 2025-05-01, received 2025-06-26.\n"
+                 "Ordered a widget from Apex on 2025-07-06, received 2025-08-31.")
+        class M(StubModel):
+            def json(self, system, user, schema, max_tokens=500):
+                import re as _re
+                orders = []
+                for line in user.splitlines():
+                    m = _re.search(r"Ordered a (\w+) from (\w+) on (\d{4}-\d{2}-\d{2}), received (\d{4}-\d{2}-\d{2})\.", line)
+                    if m:
+                        orders.append({"category": m[1], "vendor": m[2], "phrase": m[0]})
+                return {"orders": orders}
+        rows = read_history_any(prose, M(None))
+        self.assertEqual(len(rows), 5)
+        self.assertAlmostEqual(rows[0]["weeks"], 8.0, places=1)
+
+    def test_prose_supplier_list(self):
+        from tradeline.discovery import discover_vendors
+        prose = Doc("s", "Notes from the market survey\nAcme supplies widget; recorded from the trade fair catalogue.\n"
+                         "Boro supplies widget too, per the trade fair catalogue.")
+        class M(StubModel):
+            def json(self, system, user, schema, max_tokens=500):
+                return {"rows": [{"vendor": "Acme", "category": "widget", "source": "trade fair catalogue"},
+                                 {"vendor": "Boro", "category": "widget", "source": "trade fair catalogue"}]}
+        r = discover_vendors(prose, "widget", llm=M(None))
+        self.assertEqual(len(r["candidates"]), 2)
+        self.assertTrue(all(c["source"] for c in r["candidates"]))
+
+    def test_invented_supplier_is_dropped(self):
+        from tradeline.discovery import discover_vendors
+        prose = Doc("s", "Acme supplies widget; recorded from the trade fair catalogue.")
+        class M(StubModel):
+            def json(self, system, user, schema, max_tokens=500):
+                return {"rows": [{"vendor": "Phantom Ltd", "category": "widget", "source": "trade fair catalogue"}]}
+        r = discover_vendors(prose, "widget", llm=M(None))
+        self.assertEqual(len(r["candidates"]), 0)
+        self.assertTrue(any(f["status"] == "rejected_model_output" for f in r["findings"]))

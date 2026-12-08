@@ -3,7 +3,8 @@ Criteria are data (a JSON file), so a team can change thresholds without touchin
 import re
 from datetime import timedelta
 
-from .common import Doc, finding, parse_date, report, source
+from .common import Doc, finding, parse_date, report, source, src_line
+from .extract import lookup
 
 KV = re.compile(r"^\s*(.+?)(?:\s+(\d{4}))?\s*:\s*(.+?)\s*$")
 
@@ -57,11 +58,28 @@ def judge(c, ev, as_of):
     return st, f"{c['label']}{tag}: {v:g} ({lim})", src, 0.95
 
 
-def prequalify(vendor, doc, criteria):
+def evidence_via_model(doc, criteria, llm, ev):
+    """Evidence lines the key: value reader could not see. The model points at where each criterion is stated;
+    the value checked is that document text, so numbers and dates still come from the record itself."""
+    attrs = [c["key"] for c in criteria["criteria"] if c["key"].lower() not in ev]
+    if not attrs:
+        return []
+    try:
+        found, rejected = lookup(doc, attrs, llm, "vendor evidence record")
+    except ValueError:
+        return []
+    for attr, (lt, text) in found.items():
+        y = re.search(r"\b(19|20)\d{2}\b", text)
+        ev.setdefault(attr.lower(), []).append((int(y.group(0)) if y else None, text, src_line(doc, lt)))
+    return rejected
+
+
+def prequalify(vendor, doc, criteria, llm=None):
     if not isinstance(criteria, dict) or not isinstance(criteria.get("criteria"), list) or not criteria["criteria"]:
         raise ValueError("criteria must have a non-empty 'criteria' list")
     as_of = parse_date(criteria["as_of"])
     ev = read_evidence(doc)
+    rejected = evidence_via_model(doc, criteria, llm, ev) if llm is not None else []
     fs, counts = [], {"pass": 0, "flag": 0, "fail": 0}
     for c in criteria["criteria"]:
         st, claim, src, conf = judge(c, ev, as_of)
@@ -72,6 +90,10 @@ def prequalify(vendor, doc, criteria):
         elif st == "flag":
             reason = "borderline: a person decides"
         fs.append(finding(f"prequal:{vendor}:{c['id']}", claim, st, conf, [src] if src else [], reason))
+    if rejected:
+        fs.append(finding(f"model:{vendor}:rejected",
+                          "Dropped model output that was not in the record word for word: " + "; ".join(rejected[:10]),
+                          "rejected_model_output", 0.9, [], "a person reads these items by hand"))
     verdict = "fail" if counts["fail"] else "flag" if counts["flag"] else "pass"
     return report("prequalification", f"{vendor}: {verdict} ({counts['pass']} pass, {counts['flag']} flag, {counts['fail']} fail)",
                   fs, vendor=vendor, verdict=verdict, counts=counts)

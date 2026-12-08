@@ -6,13 +6,23 @@ import sys
 
 from .common import Doc, docs_from, parse_date
 from .compliance import check_compliance
-from .leadtime import predict_lead_time, read_history
+from .leadtime import predict_lead_time, read_history_any
 from .leveling import level_bids
 from .pipeline import run_package, verify_grounding
 from .discovery import discover_vendors, find_equivalents
 from .llm import maybe_llm
 from .prequal import prequalify
 from .risk import assess_risk
+
+_SHARED = {"tried": False, "llm": None}
+
+
+def shared_llm():
+    """One model per server process, loaded on first use. None when no backend is configured."""
+    if not _SHARED["tried"]:
+        _SHARED["llm"] = maybe_llm()
+        _SHARED["tried"] = True
+    return _SHARED["llm"]
 
 STR = {"type": "string"}
 DOCS = {"type": "object", "additionalProperties": STR, "description": "document name -> full text"}
@@ -35,26 +45,27 @@ def text_doc(p, name):
 def t_level(p):
     bids = docs_from(need(p, "bids", dict))
     elig = {k: (bool(v.get("eligible", True)), v.get("reason")) for k, v in (p.get("eligibility") or {}).items()}
-    return level_bids(text_doc(p, "rfq"), bids, elig, parse_date(p["as_of"]) if p.get("as_of") else None, maybe_llm())
+    return level_bids(text_doc(p, "rfq"), bids, elig, parse_date(p["as_of"]) if p.get("as_of") else None, shared_llm())
 
 
 def t_comply(p):
-    return check_compliance(text_doc(p, "spec"), text_doc(p, "datasheet"), p.get("vendor"))
+    return check_compliance(text_doc(p, "spec"), text_doc(p, "datasheet"), p.get("vendor"), shared_llm())
 
 
 def t_prequal(p):
-    return prequalify(need(p, "vendor", str), text_doc(p, "evidence"), need(p, "criteria", dict))
+    return prequalify(need(p, "vendor", str), text_doc(p, "evidence"), need(p, "criteria", dict), shared_llm())
 
 
 def t_lead(p):
     pw = p.get("promised_weeks")
     if pw is not None and (isinstance(pw, bool) or not isinstance(pw, (int, float)) or not 0 < pw < 520):
         raise ValueError("promised_weeks must be a number from 0 to 520")
-    return predict_lead_time(read_history(need(p, "history_csv", str)), need(p, "category", str), p.get("vendor"), "history_csv", pw)
+    return predict_lead_time(read_history_any(need(p, "history_csv", str), shared_llm()), need(p, "category", str), p.get("vendor"),
+                             "history_csv", pw)
 
 
 def t_risk(p):
-    h = read_history(need(p, "history_csv", str))
+    h = read_history_any(need(p, "history_csv", str), shared_llm())
     return assess_risk(need(p, "schedule_csv", str), p.get("pos_csv"), h, need(p, "performance_csv", str),
                        parse_date(need(p, "as_of", str)), p.get("awards") or {}, "schedule_csv")
 
@@ -63,22 +74,22 @@ def t_package(p):
     path = need(p, "path", str)
     if not os.path.isdir(path):
         raise ValueError("path must be a folder that holds package.json")
-    return run_package(path, maybe_llm())
+    return run_package(path, shared_llm())
 
 
 def t_equiv(p):
-    return find_equivalents(text_doc(p, "spec"), docs_from(need(p, "catalog", dict)), set(p.get("exclude") or []))
+    return find_equivalents(text_doc(p, "spec"), docs_from(need(p, "catalog", dict)), set(p.get("exclude") or []), shared_llm())
 
 
 def t_vendors(p):
-    hist = read_history(p["history_csv"]) if p.get("history_csv") else []
+    hist = read_history_any(p["history_csv"], shared_llm()) if p.get("history_csv") else []
     perf = []
     if p.get("performance_csv"):
         from .risk import read_csv
         perf = [{"vendor": r["vendor"].strip(), "slip_days": (parse_date(r["actual_date"]) - parse_date(r["promised_date"])).days}
                 for r in read_csv(p["performance_csv"], {"vendor", "po", "promised_date", "actual_date"}, "performance_csv")]
     return discover_vendors(text_doc(p, "suppliers_csv"), need(p, "category", str), set(p.get("exclude") or []), hist, perf,
-                            p.get("region"), p.get("require_certs") or [])
+                            p.get("region"), p.get("require_certs") or [], shared_llm())
 
 
 def t_verify(p):

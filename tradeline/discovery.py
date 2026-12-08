@@ -15,7 +15,8 @@ import io
 import re
 
 from .common import finding, report, src_line, tokens, parse_date
-from .compliance import check_compliance, read_requirements
+from .compliance import check_compliance, read_requirements_any
+from .extract import llm_read_suppliers, lookup
 
 SOURCE = re.compile(r"^\s*source\s*:\s*(.+?)\s*$", re.I)
 TITLE = re.compile(r"^\s*datasheet\s*:\s*(.+?)\s*$", re.I)
@@ -34,23 +35,31 @@ def read_candidate(doc):
     return name, nline, srcv, sline
 
 
-def find_equivalents(spec_doc, catalog, exclude=()):
+def find_equivalents(spec_doc, catalog, exclude=(), llm=None):
     """catalog: file name -> Doc of a candidate datasheet. exclude: product names already considered."""
     if not catalog:
         raise ValueError("at least one candidate datasheet is required")
-    reqs = read_requirements(spec_doc)
+    reqs, _ = read_requirements_any(spec_doc, llm)
     if not reqs:
         raise ValueError("no requirements found: expected numbered lines containing 'shall'")
     fs, rows = [], []
     for fname, doc in catalog.items():
         name, nline, srcv, sline = read_candidate(doc)
+        if not name and llm is not None:
+            try:
+                found, _ = lookup(doc, ["maker and model"], llm, "product datasheet")
+            except ValueError:
+                found = {}
+            hit = found.get("maker and model")
+            if hit:
+                name, nline = hit[1].strip().rstrip(".,;:"), hit[0]
         if not name:
             fs.append(finding(f"equiv:{fname}", f"{fname}: no 'Datasheet: <maker, model>' title line, so the candidate cannot be named",
                               "unnamed", 0.0, [], "a person adds the maker and model from the manufacturer's own datasheet"))
             continue
         if name in exclude:
             continue
-        cr = check_compliance(spec_doc, doc, name)
+        cr = check_compliance(spec_doc, doc, name, llm)
         c = cr["counts"]
         bad = [f for f in cr["findings"] if f["status"] == "deviates"]
         open_ = [f for f in cr["findings"] if f["status"] in ("missing", "uncertain")]
@@ -101,13 +110,30 @@ def split(s):
     return [x.strip().lower() for x in re.split(r"[;|]", s or "") if x.strip()]
 
 
-def discover_vendors(suppliers_doc, category, exclude=(), history_rows=(), perf_rows=(), region=None, require_certs=()):
+def read_suppliers_any(doc, llm=None):
+    try:
+        return read_suppliers(doc), []
+    except ValueError:
+        if llm is None:
+            raise
+    try:
+        return llm_read_suppliers(doc, llm)
+    except ValueError:
+        return [], ["supplier list could not be read"]
+
+
+def discover_vendors(suppliers_doc, category, exclude=(), history_rows=(), perf_rows=(), region=None, require_certs=(), llm=None):
     """perf_rows: [{vendor, slip_days}] from the user's own purchase history. history_rows: lead time history rows."""
     cat = category.strip().lower()
     excl = {e.lower() for e in exclude}
     fs, rows, skipped = [], [], []
     seen = set()
-    for r in read_suppliers(suppliers_doc):
+    supplier_rows, rejected = read_suppliers_any(suppliers_doc, llm)
+    if rejected:
+        fs.append(finding(f"model:suppliers:rejected",
+                          "Dropped model output that was not in the supplier list word for word: " + "; ".join(rejected[:10]),
+                          "rejected_model_output", 0.9, [], "a person reads these records by hand"))
+    for r in supplier_rows:
         v = (r["vendor"] or "").strip()
         src = src_line(suppliers_doc, r["_line"])
         if not v:

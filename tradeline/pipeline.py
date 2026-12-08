@@ -5,7 +5,7 @@ from datetime import date
 
 from .common import Doc, finding, parse_date, report
 from .compliance import check_compliance
-from .leadtime import predict_lead_time, read_history
+from .leadtime import predict_lead_time, read_history_any
 from .discovery import discover_vendors, find_equivalents
 from .leveling import level_bids
 from .prequal import prequalify
@@ -77,7 +77,7 @@ def run_package(path, llm=None):
         if not ok:
             why = "failed pre-qualification: " + "; ".join(x["claim"] for x in pq["findings"] if x["status"] == "fail")[:300]
         if f.get("submittal"):
-            cr = check_compliance(spec, get(f["submittal"]), v)
+            cr = check_compliance(spec, get(f["submittal"]), v, llm)
             steps.setdefault("compliance", {})[v] = cr
             if cr["verdict"] == "deviates" and ok:
                 ok, why = False, "deviates from the spec: " + "; ".join(x["claim"] for x in cr["findings"] if x["status"] == "deviates")[:300]
@@ -87,7 +87,7 @@ def run_package(path, llm=None):
         eligibility[v] = (ok, why)
     lv = level_bids(get(m["rfq"]), {v: get(f["bid"]) for v, f in m["bidders"].items()}, eligibility, as_of, llm)
     steps["bid_leveling"] = lv
-    hist = read_history(get(m["history"]).text)
+    hist = read_history_any(get(m["history"]).text, llm)
     leads = {}
     for b in lv["bids"]:
         leads[b["vendor"]] = predict_lead_time(hist, m["category"], b["vendor"], m["history"], b["lead_weeks"])
@@ -98,12 +98,12 @@ def run_package(path, llm=None):
                        {m["item"]: rec} if rec else {}, m["schedule"])
     steps["delivery_risk"] = risk
     if m.get("catalog"):
-        steps["product_discovery"] = find_equivalents(spec, {rel: get(rel) for rel in m["catalog"]}, set(m.get("considered_products", [])))
+        steps["product_discovery"] = find_equivalents(spec, {rel: get(rel) for rel in m["catalog"]}, set(m.get("considered_products", [])), llm)
     if m.get("suppliers"):
         perf = [{"vendor": r["vendor"].strip(), "slip_days": (parse_date(r["actual_date"]) - parse_date(r["promised_date"])).days}
                 for r in read_csv(get(m["performance"]).text, {"vendor", "po", "promised_date", "actual_date"}, "vendor_performance")]
         steps["vendor_discovery"] = discover_vendors(get(m["suppliers"]), m["category"], exclude=set(m["bidders"]), history_rows=hist,
-                                                     perf_rows=perf, region=m.get("region"), require_certs=m.get("require_certs", []))
+                                                     perf_rows=perf, region=m.get("region"), require_certs=m.get("require_certs", []), llm=llm)
     memo = [finding("memo:approval", "A purchase order needs a person's approval. This memo recommends and does not order.", "needs_approval", 1.0, [],
                     "a person approves or rejects the award")]
     if rec:
@@ -133,7 +133,8 @@ def run_package(path, llm=None):
     mem["discovery_followups"] = sorted(f["id"] for k in ("product_discovery", "vendor_discovery") if k in steps for f in steps[k]["findings"] if f["handoff"]["needed"])
     mem["vendor_questions"] = vendor_questions(mem)
     mem["grounding"] = verify_grounding(mem, docs)
-    mem["models_used"] = [{"name": llm.name, "role": "reads bids in unknown layouts; output checked against the text"}] if llm else []
+    mem["models_used"] = ([{"name": llm.name, "backend": type(llm).__name__,
+                            "role": "reads documents whose layout the rules do not know; output checked against the text"}] if llm else [])
     return mem
 
 
