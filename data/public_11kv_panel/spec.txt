@@ -1,0 +1,11 @@
+Requirements for the 11 kV switchboard, Berth 102 substation.
+Transcribed from Transnet Projects specification TPD:007-MVSWITCHSPEC (public tender annexure);
+numbers are the spec's own, wording is in this suite's form. See README.md for the source.
+
+1.1 Rated voltage shall be at least 11 kV.
+1.2 Rated frequency shall be exactly 50 Hz.
+1.3 Busbars rated normal current shall be at least 1250 A.
+1.4 Rated insulation level (lightning impulse withstand) shall be at least 95 kV.
+1.5 Short-time withstand current (the spec's three-phase and earth fault rating, 3 s) shall be at least 31.5 kA.
+1.6 Internal arc withstand current (1 s) shall be at least 31.5 kA.
+1.7 Degree of protection shall be IP4X.

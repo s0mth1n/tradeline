@@ -53,11 +53,26 @@ A Report adds the lowest confidence among its findings and the list of findings 
 
 ## Models, cost, speed
 
-The core has no model. A model is an optional layer that only reads bids the rules cannot read.
+The core has no model. A model is an optional layer that only reads documents whose layout the rules cannot read: messy bids, prose specs, datasheets without key-value rows, prose evidence records, prose order history, prose supplier lists. Documents in the strict layouts never call it.
 
 - Default: no model, cost 0, about 5 ms for a full package (4 bidders) on one CPU core, measured over 20 runs.
-- Optional: `Qwen2.5-1.5B-Instruct`, Q4_K_M, run locally with llama-cpp-python (`--model file.gguf` on the demo, or `TRADELINE_MODEL` for the MCP server). No network, cost 0, about 30 to 35 s per bid on 1 vCPU with no GPU. Strict bids never call it.
-- The model may only point at text. Every description, price, exclusion, condition and lead time it returns must appear in the bid document, ignoring case. Anything else is dropped and listed as a finding for a person. Numbers are parsed from the document's own words, never from the model's. A bid read by a model lowers the recommendation confidence by 0.1.
+- Optional local model: `Qwen2.5-1.5B-Instruct`, Q4_K_M, run on this machine with llama-cpp-python (`--model file.gguf` on the demo, or `TRADELINE_MODEL` for the MCP server). No network, cost 0, about 30 to 35 s per bid on 1 vCPU with no GPU. This is the private deployment.
+- Optional NVIDIA NIM backend (build.nvidia.com free tier), for testing and benchmarking: `TRADELINE_BACKEND=nim TRADELINE_NIM_KEY=nvapi-...` and optionally `TRADELINE_NIM_MODEL`. Plain HTTPS, no SDK. Documents leave the machine on this backend, so it is not the private deployment. Free-tier rate limits are per build.nvidia.com (about 40 requests a minute at the time of writing); the NIM backend is wired in but no benchmark numbers are claimed for it here.
+- `TRADELINE_BACKEND` picks the backend: `local`, `nim`, or `auto` (the default: NIM if its key is set, else the local model, else rules alone).
+- The model may only point at text. Every description, price, exclusion, condition, requirement, datasheet value, evidence line, order record and lead time it returns must appear in the document, ignoring case. Anything else is dropped and listed as a finding for a person. Numbers and dates are parsed from the document's own words, never from the model's. A bid read by a model lowers the recommendation confidence by 0.1.
+
+What the model reads, and what verified it:
+
+| Document kind | Specialist | Verified with |
+|---|---|---|
+| Bids in unknown layouts | `level_bids` | Qwen2.5-1.5B local, benchmark below |
+| Prose specs (no numbered "shall" lines) | `check_compliance`, `find_equivalents` | Qwen2.5-1.5B local, hand checks |
+| Datasheets without key: value rows | `check_compliance`, `find_equivalents` | Qwen2.5-1.5B local, hand checks |
+| Prose evidence records | `prequalify_vendor` | stub model in tests only |
+| Prose order history | `predict_lead_time` | Qwen2.5-1.5B local, hand checks |
+| Prose supplier lists | `discover_vendors` | Qwen2.5-1.5B local, hand checks |
+
+"Hand checks" means a few documents of each kind were read correctly end to end on this machine; they are not a measured benchmark. The unit tests cover all six paths with a stub model, including that invented text is dropped and strict layouts never call the model.
 
 ### Compliance accuracy on seeded specs (`bench/eval_compliance.py`)
 
@@ -76,22 +91,26 @@ Seeded bids written in four layouts, with the truth known. Six bids per layout. 
 | Qwen2.5-1.5B + guard | letter | 90% | 0 | 5/5 | 6/6 | 32 s |
 | Qwen2.5-0.5B + guard | letter | 42% | 0 | 0/5 | 5/6 | 19 s |
 
-The guard held in every run: no invented item got through, including from the 0.5B model, whose 19 bad outputs were dropped. A model that cannot read a bid costs recall, never correctness. Re-run with `python bench/run.py summary`.
+The guard held in every run: no invented item got through, including from the 0.5B model, whose 19 bad outputs were dropped. A model that cannot read a bid costs recall, never correctness. Re-run with `python bench/run.py summary`. The 1.5B rows above were recorded before the reader was extended to the other document kinds; after that change one prose bid (seed 300) was re-read with the current code: all 5 prices right, 0 wrong, exclusions found, 26 s.
 
 ## Lead time backtest, honestly
 
-Leave one out over 72 synthetic past orders: 72% fell inside the predicted P10 to P90 range (target 80%), median error 2.5 weeks. The range is widened 1.3x because samples are small; that factor was picked on this synthetic data. The history comes from `data/make_history.py`, a seeded generator, so the numbers show the method and say nothing about real vendors.
+Leave one out over 72 synthetic past orders: 82% fell inside the predicted P10 to P90 range (target 80%), median error 2.5 weeks. The range is widened 1.7x because samples are small. That factor is calibrated by `bench/calibrate_widen.py`: a sweep from 1.0 to 2.0 over the demo history plus three larger seeded synthetic histories (about 450 orders each), picking the smallest factor that reaches 80% coverage on every set (1.7; coverage 0.82 to 0.88 across the sets). At 1.0 (no widening) coverage is 0.61 to 0.66. The histories come from seeded generators, so the numbers show the method and say nothing about real vendors.
+
+## Public data
+
+`data/public_11kv_panel/` holds requirements and a manufacturer datasheet transcribed from real public documents (a Transnet MV switchgear tender spec and ABB's UniSafe 2.0 technical guide), each with its source URL. `python bench/public_data.py` runs compliance and product discovery on them: 6 of 7 requirements comply, and the suite catches a real deviation - the 12 kV UniSafe panel's lightning impulse withstand (75 kV) is below the spec's 95 kV insulation level. The bids, history and evidence records in `data/switchgear` and `data/chillers` stay synthetic and labeled.
 
 ## What is not built
 
 - **Finding products and vendors on its own.** Discovery works only on records a person supplies (datasheet files, a supplier list with a source for every row, the user's own history). It does not search the web, because a model asked to list suppliers invents them and the brief penalizes that. The supplied lists in `data/` are synthetic and hand-written, so the ranking shows the method and says nothing about the real market. A list is a lead, not a clearance: every discovered vendor goes to pre-qualification first.
-- Reading scanned PDFs or images (the local model reads text only). Inputs are text with `--- page N ---` markers.
+- OCR quality on scanned PDFs is whatever tesseract gives. `python -m tradeline.pdf file.pdf` turns a PDF into the text the suite reads, with `---- page N ----` markers: `pdftotext -layout` for digital PDFs (tables stay as text columns), OCR for scanned ones. A page OCR cannot read is kept as a marker for a person, not dropped. There is no benchmark of OCR accuracy.
 - Abbreviations are linked only by initials (COP to "Coefficient of performance", when exactly one datasheet key matches). Other abbreviations still go to a person as missing.
 - Imputing a missing price by the median is a simple rule. It is flagged, and it lowers confidence, but it is not market pricing.
 
 ## Private deployment
 
-`./deploy.sh` runs the tests, both packages and an MCP handshake with no network and no model, in under a second (Python 3.9+, standard library). `./deploy.sh model.gguf` adds one messy bid read by a local open-weight model through llama-cpp-python. Tested here on 1 vCPU, 2 GB RAM, no GPU. What is not measured: accuracy against a cloud model (no cloud model was run), and no container image is provided.
+`./deploy.sh` runs the tests, both packages and an MCP handshake with no network and no model, in under a second (Python 3.9+, standard library). `./deploy.sh model.gguf` adds one messy bid read by a local open-weight model through llama-cpp-python. Tested here on 1 vCPU, 2 GB RAM, no GPU. The NIM backend is explicitly not this: it is for testing only and sends documents to NVIDIA. What is not measured: accuracy against a cloud model (no cloud model was run), and no container image is provided.
 
 ## Taken from existing work
 
@@ -108,10 +127,13 @@ See `docs/RESEARCH.md`: what exists, how much of the Track 3 problem each covers
 ## Layout
 
     tradeline/        common.py (format), prequal.py, compliance.py, leveling.py,
-                      leadtime.py, risk.py, pipeline.py, mcp_server.py, demo.py
+                      leadtime.py, risk.py, discovery.py, pipeline.py, mcp_server.py,
+                      extract.py (guarded model readers), llm.py (backends), pdf.py (PDF and OCR), demo.py
+    bench/            run.py (messy bids), eval_compliance.py, calibrate_widen.py, public_data.py
     data/switchgear/  RFQ, 4 bids, spec, 3 datasheets, 4 evidence packs, schedule, POs, history
     data/chillers/    a second package, written after the code
-    tests/            62 tests
+    data/public_11kv_panel/  real public spec and datasheet, transcribed and cited
+    tests/            69 tests
 
 Adding your own package: copy a folder, edit `package.json`.
 
